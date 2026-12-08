@@ -104,6 +104,7 @@ public static class LabResultModules
         [ModuleIds.PhysicalExamination] = LabReportType.PhysicalExamination,
         [ModuleIds.ClinicalMicroscopy] = LabReportType.ClinicalMicroscopy,
         [ModuleIds.MedicalExamReport] = LabReportType.MedicalExamReport,
+        [ModuleIds.ChestXray] = LabReportType.ChestXray,
     };
 
     public static LabReportType? ReportTypeOf(int moduleId) => Types.TryGetValue(moduleId, out var type) ? type : null;

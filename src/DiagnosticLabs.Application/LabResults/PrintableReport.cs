@@ -19,6 +19,9 @@ public enum ReportLayout
 
     /// <summary>The Medical Examination Report: two pages (the history and examination, then the results, classification and sign-off).</summary>
     MedicalExamReport,
+
+    /// <summary>The Chest X-ray Radiologic Report: always a whole Letter sheet, with a larger body text than the other forms.</summary>
+    ChestXray,
 }
 
 /// <summary>The company block at the top of a printout, from Company Setup.</summary>

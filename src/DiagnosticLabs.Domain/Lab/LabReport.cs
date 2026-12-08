@@ -25,6 +25,9 @@ public enum LabReportType
 
     /// <summary>The two-page Medical Examination Report (applicant history, physical examination, laboratory results, classification).</summary>
     MedicalExamReport = 16,
+
+    /// <summary>The Chest X-ray Radiologic Report (exam, findings, impression), signed by the radiologist.</summary>
+    ChestXray = 17,
 }
 
 /// <summary>

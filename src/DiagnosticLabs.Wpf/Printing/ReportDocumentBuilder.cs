@@ -69,6 +69,10 @@ public static class ReportDocumentBuilder
         if (report.Layout == ReportLayout.MedicalExamReport)
             return [.. MedicalExamReportLayout.Draw(report), .. report.NextPage is { } after ? DrawPages(after) : []];
 
+        // The Chest X-ray follows the client's own sheet, which is always a whole Letter page.
+        if (report.Layout == ReportLayout.ChestXray)
+            return [DrawPage(report, PageHeight)];
+
         if (report.NextPage is { } next)
             return [DrawPage(report, PageHeight), .. DrawPages(next)];
 
@@ -122,6 +126,9 @@ public static class ReportDocumentBuilder
                 break;
             case ReportLayout.ClinicalMicroscopy:
                 ClinicalMicroscopyLayout.Draw(canvas, report);
+                break;
+            case ReportLayout.ChestXray:
+                ChestXrayLayout.Draw(canvas, report);
                 break;
             case ReportLayout.CustomForm:
                 CustomFormLayout.Draw(canvas, report);
@@ -1773,5 +1780,89 @@ internal static class ClinicalMicroscopyLayout
         var remarksBottom = PageDrawing.PutRemarks(canvas, report, bottom);
 
         PageDrawing.PutThreeSignatories(canvas, report, remarksBottom);
+    }
+}
+
+/// <summary>
+/// The Chest X-ray Radiologic Report, after the client's printed sheet: the letterhead and yellow title bar of the other forms, then the patient block of
+/// the sheet (File No, Name, Company on the left; Date, Age and Sex on the right) closed by a rule, the centred FINDINGS heading, the examination, the
+/// findings text, the impression, and the radiologist alone at the bottom right (name underlined, "Radiologist / Sonologist" under it; no licence and
+/// no note). Always a whole Letter sheet, with the body set larger than on the other forms. Every box has a fixed size: text that does not fit is cut off.
+/// </summary>
+internal static class ChestXrayLayout
+{
+    private const double Left = 52.7;
+    private const double Right = 762.7;
+    private const double LabelSize = 14.0;
+    private const double BodySize = 15.0;
+    private const double TextLeft = 110.0;
+    private const double FindingsBottom = 700.0;
+    private const double ImpressionBaseline = 740.0;
+    private const double ImpressionValueLeft = 290.0;
+    private const double ImpressionBottom = 800.0;
+    private const double SignatoryLeft = 440.0;
+    private const double NameBaseline = 900.0;
+
+    public static void Draw(Canvas canvas, PrintableReport report)
+    {
+        PageDrawing.PutHeader(canvas, report.Letterhead);
+        PageDrawing.PutTitleBar(canvas, report.Title.ToUpperInvariant());
+
+        var fields = report.Fields ?? new Dictionary<string, string?>();
+        string? F(string name) => fields.TryGetValue(name, out var value) ? value : null;
+
+        // ---- patient block: three rows, each value in its own column (set smaller, then cut off when too long) ----
+        const double gap = 8.0, middle = 505.0;
+        double[] rows = [266.0, 290.0, 314.0];
+        PutPair(canvas, "FILE NO:", F(ChestXrayFields.FileNo), Left, 150.0, middle - gap, rows[0]);
+        PutPair(canvas, "NAME:", PageDrawing.Line(report, "Patient Name"), Left, 150.0, middle - gap, rows[1]);
+        PutPair(canvas, "COMPANY:", PageDrawing.Line(report, "Company/Physician"), Left, 150.0, middle - gap, rows[2]);
+        PutPair(canvas, "DATE:", PageDrawing.Line(report, "Date Requested"), middle, 570.0, Right, rows[0]);
+        PutPair(canvas, "AGE:", PageDrawing.Line(report, "Age"), middle, 570.0, 650.0 - gap, rows[1]);
+        PutPair(canvas, "SEX:", PageDrawing.Line(report, "Sex"), 650.0, 700.0, Right, rows[1]);
+        PageDrawing.PutRule(canvas, 50.3, 328.0, Right - 50.3, 2.0);
+
+        // ---- findings ----
+        PageDrawing.PutText(canvas, "FINDINGS", 50.3, 368.0, 16.0, bold: true, width: 712.4, alignment: TextAlignment.Center);
+
+        var examination = F(ChestXrayFields.Examination);
+        if (!string.IsNullOrWhiteSpace(examination) && !examination.TrimEnd().EndsWith(':'))
+            examination = examination.TrimEnd() + ":";
+        PageDrawing.PutFit(canvas, examination, TextLeft, 414.0, Right - TextLeft, BodySize, bold: true);
+
+        PageDrawing.PutClipped(canvas, F(ChestXrayFields.Findings), TextLeft, 450.0, Right - TextLeft, FindingsBottom, BodySize);
+
+        PageDrawing.PutText(canvas, "Impression:", TextLeft - 10.0, ImpressionBaseline, BodySize, bold: true);
+        PageDrawing.PutClipped(canvas, F(ChestXrayFields.Impression), ImpressionValueLeft, ImpressionBaseline, Right - ImpressionValueLeft, ImpressionBottom, BodySize, bold: true);
+
+        // ---- the radiologist, bottom right ----
+        if (report.Signatories.FirstOrDefault() is { } radiologist)
+        {
+            const double width = Right - SignatoryLeft;
+            PageDrawing.PutSignature(canvas, radiologist, SignatoryLeft, width, NameBaseline - PageDrawing.SignatureAboveName, 60.0);
+            PutUnderlinedFit(canvas, radiologist.Name, SignatoryLeft, NameBaseline, width, BodySize);
+            PageDrawing.PutText(canvas, radiologist.Role, SignatoryLeft, NameBaseline + 22.0, LabelSize, bold: false, width: width, alignment: TextAlignment.Center);
+        }
+    }
+
+    /// <summary>A bold label and its value on one row; the value stays between <paramref name="valueX"/> and <paramref name="right"/>.</summary>
+    private static void PutPair(Canvas canvas, string label, string? value, double x, double valueX, double right, double baseline)
+    {
+        PageDrawing.PutText(canvas, label, x, baseline, LabelSize, bold: true);
+        PageDrawing.PutFit(canvas, value, valueX, baseline, right - valueX, LabelSize);
+    }
+
+    /// <summary>The radiologist's name, bold and underlined as on the sheet, centred in its column and set smaller (to 9 px) when it is too wide.</summary>
+    private static void PutUnderlinedFit(Canvas canvas, string? text, double x, double baseline, double width, double size)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return;
+
+        while (size > 9.0 && PageDrawing.Text(text, size, bold: true).DesiredSize.Width > width)
+            size -= 0.5;
+
+        var block = PageDrawing.Text(text, size, bold: true, width, TextAlignment.Center);
+        block.TextDecorations = TextDecorations.Underline;
+        PageDrawing.PutClipped(canvas, block, x, baseline, maxLines: 1);
     }
 }

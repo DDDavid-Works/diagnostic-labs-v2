@@ -56,6 +56,9 @@ public static class ModuleIds
     /// <summary>The Signatures screen (administration): the scanned signature of each medical technologist, pathologist and physician (added after the legacy modules).</summary>
     public const int Signatures = 35;
 
+    /// <summary>The Chest X-ray Radiologic Report, signed by the radiologist (added after the legacy modules; the Apicolordotic view will be a form of its own).</summary>
+    public const int ChestXray = 36;
+
     /// <summary>Modules of the forms made in the Custom Lab Form designer take ids from here up, so they never meet an id added later for a built-in module.</summary>
     public const int FirstCustomForm = 1000;
 

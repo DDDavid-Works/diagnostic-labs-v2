@@ -2805,6 +2805,85 @@
     </ctl:CrudLayout>
   </DataTemplate>
 
+  <!-- ===================================================== Chest X-ray (Radiologic Report) -->
+  <DataTemplate DataType="{x:Type vm:ChestXrayViewModel}">
+    <ctl:CrudLayout FormMaxWidth="940">
+      <ctl:CrudLayout.SearchFilters>
+        <DockPanel Margin="0,0,0,8" LastChildFill="True">
+          <Button DockPanel.Dock="Right" icn:ButtonIcon.Data="{StaticResource Icon.Funnel}" Content="Clear filters" Margin="8,0,0,0" Command="{Binding ClearFiltersCommand}" />
+          <DatePicker SelectedDate="{Binding DateFilter}" ToolTip="Only show results of one day" />
+        </DockPanel>
+      </ctl:CrudLayout.SearchFilters>
+
+      <ctl:CrudLayout.GridContent>
+        <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Date" Binding="{Binding Date, StringFormat='dd MMM yy'}" Width="75" />
+            <DataGridTextColumn Header="Patient" Binding="{Binding PatientName}" Width="*" />
+            <DataGridTextColumn Header="Registration" Binding="{Binding RegistrationCode}" Width="138" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </ctl:CrudLayout.GridContent>
+
+      <ctl:CrudLayout.FooterContent>
+        <StackPanel Orientation="Horizontal">
+          <Button icn:ButtonIcon.Data="{StaticResource Icon.Save}" Content="Save &amp; New" Command="{Binding SaveAndNewCommand}" IsEnabled="{Binding CanSave}"
+                  ToolTip="Save, then start the next result (Ctrl+S saves)" />
+          <Button icn:ButtonIcon.Data="{StaticResource Icon.Print}" Content="Print" Margin="8,0,0,0" Command="{Binding PrintCommand}"
+                  ToolTip="Save, then open the print preview" />
+          <Button icn:ButtonIcon.Data="{StaticResource Icon.Undo}" Content="Reset to defaults" Margin="8,0,0,0" Command="{Binding ResetToDefaultsCommand}"
+                  Visibility="{Binding CanResetToDefaults, Converter={StaticResource BoolToVis}}"
+                  ToolTip="Put the saved defaults back into the result fields" />
+          <Button icn:ButtonIcon.Data="{StaticResource Icon.Sliders}" Content="Defaults" Margin="8,0,0,0" Command="{Binding EnterDefaultsCommand}"
+                  Visibility="{Binding ShowDefaultsButton, Converter={StaticResource BoolToVis}}"
+                  ToolTip="Set the examination, findings, impression and radiologist every new result starts with (administrators)" />
+        </StackPanel>
+      </ctl:CrudLayout.FooterContent>
+
+      <ctl:CrudLayout.FormContent>
+        <StackPanel>
+          <ctl:LabResultTop />
+
+          <!-- The X-ray file number: a number of its own, typed for each result -->
+          <DockPanel Margin="0,6,0,0" HorizontalAlignment="Left" Width="300">
+            <TextBlock DockPanel.Dock="Left" Text="File No:" Style="{StaticResource PaperLabel}" VerticalAlignment="Center" Width="90" />
+            <TextBox Text="{Binding FileNo, UpdateSourceTrigger=PropertyChanged}" />
+          </DockPanel>
+
+          <!-- FINDINGS, as on the sheet: the examination, the findings text, then the impression -->
+          <Border Margin="0,8,0,0" BorderBrush="{StaticResource PaperLineBrush}" BorderThickness="1" Background="White" Padding="10,6,10,10">
+            <StackPanel>
+              <TextBlock Text="FINDINGS" Style="{StaticResource PaperLabel}" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,6" />
+              <DockPanel Margin="0,0,0,6">
+                <TextBlock DockPanel.Dock="Left" Text="Examination:" Style="{StaticResource PaperLabel}" VerticalAlignment="Center" Width="90" />
+                <ctl:ChoiceBox ItemsSource="{Binding Examination.Items}" Text="{Binding Examination.Value}" EditCommand="{Binding Examination.EditCommand}" Width="320" HorizontalAlignment="Left" />
+              </DockPanel>
+              <TextBlock Text="Findings:" Style="{StaticResource PaperLabel}" Margin="0,0,0,2" />
+              <ctl:TemplateTextBox Text="{Binding Findings, UpdateSourceTrigger=PropertyChanged}" Options="{Binding FindingsTemplates}" EditCommand="{Binding EditFindingsTemplatesCommand}"
+                                   Height="150" />
+              <DockPanel Margin="0,8,0,0">
+                <TextBlock DockPanel.Dock="Left" Text="Impression:" Style="{StaticResource PaperLabel}" VerticalAlignment="Center" Width="90" />
+                <ctl:ChoiceBox ItemsSource="{Binding Impression.Items}" Text="{Binding Impression.Value}" EditCommand="{Binding Impression.EditCommand}" />
+              </DockPanel>
+            </StackPanel>
+          </Border>
+
+          <!-- Only the radiologist signs (no licence number on the sheet) -->
+          <Grid Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="1">
+              <ctl:ChoiceBox ItemsSource="{Binding Radiologists}" Text="{Binding Pathologist}" EditCommand="{Binding EditRadiologistListCommand}" />
+              <TextBlock Text="{Binding RadiologistRole}" Style="{StaticResource PaperLabel}" HorizontalAlignment="Center" Margin="0,3,0,0" />
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+      </ctl:CrudLayout.FormContent>
+    </ctl:CrudLayout>
+  </DataTemplate>
+
   <!-- ===================================================== A form made in the Custom Lab Form designer -->
   <DataTemplate DataType="{x:Type vm:CustomFormViewModel}">
     <DataTemplate.Resources>

@@ -51,8 +51,19 @@ function Sql($v) {
 
 $types    = Get-Rows 'SELECT Id,ModuleTypeName,Icon,SortOrder,IsActive,IsAdmin FROM ModuleTypes ORDER BY Id'
 $modules  = Get-Rows "SELECT Id,ModuleTypeId,ModuleName,HasView,HasCreate,HasEdit,HasDelete,HasSearch,HasPrint,HasShowList,HasSetDefaults,Icon,SortOrder,IsActive,ServiceId FROM Modules WHERE Id < $firstCustomForm ORDER BY Id"
-$services = Get-Rows "SELECT DISTINCT s.Id,s.ServiceName,s.ServiceDescription FROM Services s JOIN Modules m ON m.ServiceId = s.Id WHERE m.Id < $firstCustomForm ORDER BY s.Id"
+# Services the forms hang off, plus the services billed as sections of another form (Complete Blood Count on the Physical Examination sheet).
+$services = Get-Rows "SELECT DISTINCT s.Id,s.ServiceName,s.ServiceDescription FROM Services s WHERE s.Id IN (SELECT ServiceId FROM Modules WHERE Id < $firstCustomForm AND ServiceId IS NOT NULL) OR s.Id IN (SELECT ServiceId FROM ServiceFormSections WHERE ModuleId < $firstCustomForm) ORDER BY s.Id"
+$sections = Get-Rows "SELECT ServiceId,ModuleId,Section FROM ServiceFormSections WHERE ModuleId < $firstCustomForm ORDER BY Id"
 $defaults = Get-Rows ("SELECT ModuleId,Defaults FROM ModuleDefaults WHERE ModuleId IN (" + ($defaultsModules -join ',') + ") ORDER BY ModuleId")
+
+# A form's saved defaults can also hold what staff typed while testing (e.g. "ppp" in the urine fields). Only the reference
+# ranges and units are product data, so keep just those keys.
+function Get-ReferenceDefaults([string]$json) {
+    $o = $json | ConvertFrom-Json
+    $keep = [ordered]@{}
+    foreach ($p in $o.PSObject.Properties) { if ($p.Name -match '(NValue|NormalValue|Reference|Unit)$') { $keep[$p.Name] = $p.Value } }
+    ([pscustomobject]$keep) | ConvertTo-Json -Compress
+}
 $lookups  = Get-Rows "SELECT ModuleId,Kind,FieldName,Title,Value FROM LookupValues WHERE ModuleId IS NULL AND Kind = 2 AND FieldName IN (N'Gender',N'Civil Status') ORDER BY Id"
 $conn.Dispose()
 
@@ -70,7 +81,7 @@ Add @'
 
   Creates
    * the menu: module types and modules, with the lab forms linked to their services
-   * the services behind the lab forms (price 0: the lab sets prices on the Services screen)
+   * the services behind the lab forms and the services billed as sections of the Physical Examination sheet (Complete Blood Count), price 0: the lab sets prices on the Services screen
    * reference ranges for Hematology, Clinical Chemistry, Physical Examination and Clinical Microscopy
    * the Patients dropdown values (Gender, Civil Status)
    * the Admin user, who must change the temporary password at the first sign-in
@@ -106,14 +117,26 @@ Add (Join-Rows ($types | ForEach-Object { Tuple $_.ItemArray }))
 Add ';'
 Add
 
-# Services keep their ids: Modules.ServiceId points at them. A service is inactive when every module using it is.
+# Services keep their ids when a module points at them (Modules.ServiceId). A service is inactive when every module using it is,
+# or when its form is a sheet whose sections are billed instead (the Physical Examination service itself is no longer billed).
+# A service no module uses (the section services) is numbered after the others, so a new database has no gaps.
+$sectionHosts = @($sections | ForEach-Object { [int]$_.ModuleId } | Sort-Object -Unique)
+$idMap = @{}
+$nextId = ([int](($services | ForEach-Object { [int]$_.Id } | Measure-Object -Maximum).Maximum)) + 1
+$moduleServiceIds = @($modules | Where-Object { -not ($_.ServiceId -is [System.DBNull]) } | ForEach-Object { [int]$_.ServiceId })
+$moduleServiceMax = [int](($moduleServiceIds | Measure-Object -Maximum).Maximum)
+$nextId = $moduleServiceMax + 1
+foreach ($s in $services) {
+    if ($moduleServiceIds -contains [int]$s.Id) { $idMap[[int]$s.Id] = [int]$s.Id } else { $idMap[[int]$s.Id] = $nextId; $nextId++ }
+}
 Add 'SET IDENTITY_INSERT [Services] ON;'
 Add 'INSERT INTO [Services] ([Id], [ServiceName], [ServiceDescription], [Price], [IsActive]) VALUES'
-Add (Join-Rows ($services | ForEach-Object {
+Add (Join-Rows ($services | Sort-Object { $idMap[[int]$_.Id] } | ForEach-Object {
     $svc = $_
     $users = @($modules | Where-Object { -not ($_.ServiceId -is [System.DBNull]) -and [int]$_.ServiceId -eq [int]$svc.Id })
-    $active = [bool]($users | Where-Object { $inactiveModules -notcontains [int]$_.Id })
-    Tuple @([int]$svc.Id, $svc.ServiceName, $svc.ServiceDescription, 0, $active)
+    $active = if ($users.Count -eq 0) { $true }
+              else { [bool]($users | Where-Object { $inactiveModules -notcontains [int]$_.Id -and $sectionHosts -notcontains [int]$_.Id }) }
+    Tuple @($idMap[[int]$svc.Id], $svc.ServiceName, $svc.ServiceDescription, 0, $active)
 }))
 Add ';'
 Add 'SET IDENTITY_INSERT [Services] OFF;'
@@ -128,8 +151,15 @@ Add (Join-Rows ($modules | ForEach-Object {
 Add ';'
 Add
 
+if ($sections.Count -gt 0) {
+    Add 'INSERT INTO [ServiceFormSections] ([ServiceId], [ModuleId], [Section]) VALUES'
+    Add (Join-Rows ($sections | ForEach-Object { Tuple @($idMap[[int]$_.ServiceId], [int]$_.ModuleId, $_.Section) }))
+    Add ';'
+    Add
+}
+
 Add 'INSERT INTO [ModuleDefaults] ([ModuleId], [Defaults], [IsActive]) VALUES'
-Add (Join-Rows ($defaults | ForEach-Object { Tuple @($_.ModuleId, $_.Defaults, $true) }))
+Add (Join-Rows ($defaults | ForEach-Object { Tuple @($_.ModuleId, (Get-ReferenceDefaults $_.Defaults), $true) }))
 Add ';'
 Add
 

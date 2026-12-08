@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IHematologyService, HematologyService>();
         services.AddScoped<IPhysicalExaminationService, PhysicalExaminationService>();
         services.AddScoped<IClinicalMicroscopyService, ClinicalMicroscopyService>();
+        services.AddScoped<IChestXrayService, ChestXrayService>();
         services.AddScoped<IMedicalExamReportService, MedicalExamReportService>();
         services.AddScoped<ISerologyService, SerologyService>();
         services.AddScoped<IImmunologyService, ImmunologyService>();

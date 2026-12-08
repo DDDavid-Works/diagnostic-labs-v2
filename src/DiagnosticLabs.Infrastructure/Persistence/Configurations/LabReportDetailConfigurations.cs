@@ -369,6 +369,20 @@ internal sealed class PhysicalExaminationReportConfiguration : IEntityTypeConfig
     }
 }
 
+internal sealed class ChestXrayReportConfiguration : IEntityTypeConfiguration<ChestXrayReport>
+{
+    public void Configure(EntityTypeBuilder<ChestXrayReport> builder)
+    {
+        builder.ToTable("ChestXrayReports");
+        builder.HasKey(e => e.LabReportId);
+        builder.HasOne(e => e.LabReport).WithOne().HasForeignKey<ChestXrayReport>(e => e.LabReportId);
+        builder.Property(e => e.FileNo).HasMaxLength(50);
+        builder.Property(e => e.Examination).HasMaxLength(100);
+        builder.Property(e => e.Findings).HasMaxLength(2000);
+        builder.Property(e => e.Impression).HasMaxLength(300);
+    }
+}
+
 internal sealed class ClinicalMicroscopyReportConfiguration : IEntityTypeConfiguration<ClinicalMicroscopyReport>
 {
     public void Configure(EntityTypeBuilder<ClinicalMicroscopyReport> builder)

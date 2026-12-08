@@ -540,6 +540,16 @@ if (-not $signaturesMatch.Success) { throw 'SignaturesSql not found in the Signa
 Emit '-- The Signatures screen (35) and the shared Physician list, filled from the Pathologist list and the Annual PE''s Physician Name list (the Signatures migration, on the imported rows)'
 foreach ($line in ($signaturesMatch.Groups[1].Value -split '\r?\n')) { Emit ($line -replace '^ {12}', '') }
 Emit ''
+
+# The Chest X-ray form (36): the ChestXray migration's SQL, read from the migration itself (module, link to the client's Chest X-ray service, its lists
+# with the Radiologist list, and the saved defaults). It comes after the Signatures block so the Radiologist list follows the Physician list.
+$chestXrayMigration = Get-ChildItem (Join-Path $root 'src\DiagnosticLabs.Infrastructure\Persistence\Migrations') -Filter '*_ChestXray.cs' |
+    Where-Object { $_.Name -notlike '*.Designer.cs' } | Select-Object -First 1
+$chestXrayMatch = [regex]::Match((Get-Content $chestXrayMigration.FullName -Raw), '(?s)ChestXraySql = """\r?\n(.*?)\r?\n\s*""";')
+if (-not $chestXrayMatch.Success) { throw 'ChestXraySql not found in the ChestXray migration.' }
+Emit '-- The Chest X-ray form (a form added after the legacy app): its module linked to the Chest X-ray service, its lists, the Radiologist list and the saved defaults (the ChestXray migration, on the imported rows)'
+foreach ($line in ($chestXrayMatch.Groups[1].Value -split '\r?\n')) { Emit ($line -replace '^ {12}', '') }
+Emit ''
 Emit '-- Administrators get full access to every module, including those the legacy build did not have'
 Emit 'INSERT INTO UserPermissions (UserId, ModuleId, AllowCreate, AllowEdit, AllowDelete, AllowPrint, CreatedAtUtc, UpdatedAtUtc)'
 Emit 'SELECT u.Id, m.Id, 1, 1, 1, 1, SYSUTCDATETIME(), SYSUTCDATETIME() FROM Users u CROSS JOIN Modules m'

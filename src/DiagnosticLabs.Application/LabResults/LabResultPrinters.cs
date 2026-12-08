@@ -28,6 +28,7 @@ public sealed class LabResultPrinters(IServiceProvider services) : ILabResultPri
         ModuleIds.PhysicalExamination => services.GetRequiredService<IPhysicalExaminationService>(),
         ModuleIds.ClinicalMicroscopy => services.GetRequiredService<IClinicalMicroscopyService>(),
         ModuleIds.MedicalExamReport => services.GetRequiredService<IMedicalExamReportService>(),
+        ModuleIds.ChestXray => services.GetRequiredService<IChestXrayService>(),
         // a form made in the Custom Lab Form designer: its own service instance, told which form it is for
         >= ModuleIds.FirstCustomForm => ActivatorUtilities.CreateInstance<CustomFormResultService>(services, new CustomFormContext { ModuleId = moduleId }),
         _ => null,

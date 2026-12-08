@@ -8,7 +8,7 @@
 
   Creates
    * the menu: module types and modules, with the lab forms linked to their services
-   * the services behind the lab forms (price 0: the lab sets prices on the Services screen)
+   * the services behind the lab forms and the services billed as sections of the Physical Examination sheet (Complete Blood Count), price 0: the lab sets prices on the Services screen
    * reference ranges for Hematology, Clinical Chemistry, Physical Examination and Clinical Microscopy
    * the Patients dropdown values (Gender, Civil Status)
    * the Admin user, who must change the temporary password at the first sign-in
@@ -55,9 +55,10 @@ INSERT INTO [Services] ([Id], [ServiceName], [ServiceDescription], [Price], [IsA
   (10, N'Medical Examination', N'Medical Examination', 0, 0),
   (11, N'Medical Examination Page 2', N'Medical Examination Page 2', 0, 0),
   (12, N'Annual Physical Exam', N'Annual Physical Exam', 0, 1),
-  (14, N'Physical Examination', N'Physical Examination', 0, 1),
+  (14, N'Physical Examination', N'Physical Examination', 0, 0),
   (15, N'Clinical Microscopy', N'Clinical Microscopy', 0, 1),
-  (17, N'Physical Examination (Walk-In)', N'Physical Examination (Walk-In)', 0, 1)
+  (17, N'Physical Examination (Walk-In)', N'Physical Examination (Walk-In)', 0, 1),
+  (18, N'Complete Blood Count', N'-', 0, 1)
 ;
 SET IDENTITY_INSERT [Services] OFF;
 
@@ -95,14 +96,21 @@ INSERT INTO [Modules] ([Id], [ModuleTypeId], [ModuleName], [HasView], [HasCreate
   (31, 5, N'Batch Print', 1, 0, 0, 0, 0, 1, 0, 0, N'report', 3, 1, NULL),
   (32, 4, N'Custom Lab Form', 1, 1, 1, 0, 0, 0, 0, 0, N'services', 8, 1, NULL),
   (33, 3, N'Physical Examination (Walk-In)', 1, 1, 1, 1, 1, 1, 0, 1, N'lab-result', 16, 1, 17),
-  (34, 6, N'Stations', 1, 0, 0, 0, 0, 0, 0, 0, N'user', 3, 1, NULL)
+  (34, 6, N'Stations', 1, 0, 0, 0, 0, 0, 0, 0, N'user', 3, 1, NULL),
+  (35, 6, N'Signatures', 1, 0, 1, 0, 0, 0, 0, 0, N'signature', 4, 1, NULL)
+;
+
+INSERT INTO [ServiceFormSections] ([ServiceId], [ModuleId], [Section]) VALUES
+  (18, 29, N'Cbc'),
+  (2, 29, N'Urinalysis'),
+  (1, 29, N'Fecalysis')
 ;
 
 INSERT INTO [ModuleDefaults] ([ModuleId], [Defaults], [IsActive]) VALUES
-  (7, N'{"HematocritNormalValue":"MALE: 42.0-52.0%    FEMALE: 37.0-47.0%","HemoglobinNormalValue":"MALE: 140-170 g\/L    FEMALE: 120-155 g\/L","RBCCountNormalValue":"3.50-5.50 ×10¹²\/L","WBCCountNormalValue":"5.0-10.0 ×10⁹\/L","NeutrophilsNormalValue":"50.0-70.0%","LymphocytesNormalValue":"10.0-40.0%","EosinophilsNormalValue":"0.0-0.05%","MonocytesNormalValue":"0.0-0.07%","BasophilsNormalValue":"0.0-0.01%","PlateletCountNormalValue":"150-400 ×10⁹\/L"}', 1),
+  (7, N'{"HematocritNormalValue":"MALE: 42.0-52.0%    FEMALE: 37.0-47.0%","HemoglobinNormalValue":"MALE: 140-170 g/L    FEMALE: 120-155 g/L","RBCCountNormalValue":"3.50-5.50 ×10¹²/L","WBCCountNormalValue":"5.0-10.0 ×10⁹/L","NeutrophilsNormalValue":"50.0-70.0%","LymphocytesNormalValue":"10.0-40.0%","EosinophilsNormalValue":"0.0-0.05%","MonocytesNormalValue":"0.0-0.07%","BasophilsNormalValue":"0.0-0.01%","PlateletCountNormalValue":"150-400 ×10⁹/L"}', 1),
   (11, N'{"FastingBloodSugarConventionalNormalValue":"60-121","FastingBloodSugarConventionalUnit":"mg/dL","FastingBloodSugarSystemNormalValue":"3.34-6.73","FastingBloodSugarSystemUnit":"mmol/L","CholesterolConventionalNormalValue":"50-200","CholesterolConventionalUnit":"mg/dL","CholesterolSystemNormalValue":"1.29-5.18","CholesterolSystemUnit":"mmol/L","TriglyceridesConventionalNormalValue":"0-150","TriglyceridesConventionalUnit":"mg/dL","TriglyceridesSystemNormalValue":"0-1.70","TriglyceridesSystemUnit":"mmol/L","HDLConventionalNormalValue":"35-80","HDLConventionalUnit":"mg/dL","HDLSystemNormalValue":"0.91-2.08","HDLSystemUnit":"mmol/L","LDLConventionalNormalValue":"66-178","LDLConventionalUnit":"mg/dL","LDLSystemNormalValue":"1.72-4.63","LDLSystemUnit":"mmol/L","CreatinineConventionalNormalValue":"0.70-1.40","CreatinineConventionalUnit":"mg/dL","CreatinineSystemNormalValue":"62.0-124.0","CreatinineSystemUnit":"umol/L","BloodUreaNitrogenConventionalNormalValue":"7.80-20.17","BloodUreaNitrogenConventionalUnit":"mg/dL","BloodUreaNitrogenSystemNormalValue":"2.8-7.2","BloodUreaNitrogenSystemUnit":"mmol/L","BloodUricAcidConventionalNormalValue":"2.35-7.06","BloodUricAcidConventionalUnit":"mg/dL","BloodUricAcidSystemNormalValue":"0.14-0.42","BloodUricAcidSystemUnit":"umol/L","ALTSGPTConventionalNormalValue":"0-32","ALTSGPTConventionalUnit":"U/L","ALTSGPTSystemNormalValue":"0-32","ALTSGPTSystemUnit":"U/L","ASTSGOTConventionalNormalValue":"0-31","ASTSGOTConventionalUnit":"U/L","ASTSGOTSystemNormalValue":"0-31","ASTSGOTSystemUnit":"U/L"}', 1),
-  (29, N'{"HematocritNValue":"0.42 - 0.52","HematocritFemaleNValue":"0.37 - 0.47","HemoglobinNValue":"140 - 170 g\/l","HemoglobinFemaleNValue":"120 - 150 g\/l","WBCCountNValue":"5 - 10 x 10⁹\/L","SegmentersNValue":"0.50 - 0.70","LymphocytesNValue":"0.10 - 0.40","EosinophilsNValue":"0 - 0.05","MonocytesNValue":"0 - 0.07","BasophilsNValue":"0 - 0.01","StabNValue":"0 - 0.05"}', 1),
-  (30, N'{"PHReference":"5.0 - 8.0","SpecificGravityReference":"1.005 - 1.030","ProteinReference":"NEGATIVE","GlucoseReference":"NEGATIVE","BloodReference":"NEGATIVE","LeukocytesReference":"NEGATIVE","NitriteReference":"NEGATIVE","BilirubinReference":"NEGATIVE","UrobilinogenReference":"NEGATIVE","KetonesReference":"NEGATIVE","WBCReference":"0-5\/hpf","RBCReference":"0-2\/hpf","CrystalsReference":"hpf","CastsReference":"lpf"}', 1)
+  (29, N'{"HematocritNValue":"0.42 - 0.52","HematocritFemaleNValue":"0.37 - 0.47","HemoglobinNValue":"140 - 170 g/l","HemoglobinFemaleNValue":"120 - 150 g/l","WBCCountNValue":"5 - 10 x 10⁹/L","SegmentersNValue":"0.50 - 0.70","LymphocytesNValue":"0.10 - 0.40","EosinophilsNValue":"0 - 0.05","MonocytesNValue":"0 - 0.07","BasophilsNValue":"0 - 0.01","StabNValue":"0 - 0.05"}', 1),
+  (30, N'{"PHReference":"5.0 - 7.5","SpecificGravityReference":"1.005 - 1.030","ProteinReference":"NEGATIVE","GlucoseReference":"NEGATIVE","BloodReference":"NEGATIVE","LeukocytesReference":"NEGATIVE","NitriteReference":"NEGATIVE","BilirubinReference":"NEGATIVE","UrobilinogenReference":"NEGATIVE","KetonesReference":"NEGATIVE","WBCReference":"0-3/hpf","RBCReference":"0-2/hpf","CrystalsReference":"/hpf","CastsReference":"/lpf"}', 1)
 ;
 
 INSERT INTO [LookupValues] ([ModuleId], [Kind], [FieldName], [Title], [Value], [IsActive]) VALUES

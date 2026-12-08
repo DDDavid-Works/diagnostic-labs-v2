@@ -40,8 +40,11 @@ public static class EntryFields
     /// <summary>The physicians who sign the Annual Physical Exam (Page 2) and the Medical Examination Report; filled from the Pathologist list when it was added.</summary>
     public static readonly EntryField Physician = new("Physician", EntryKind.SingleLine, Detail: EntryDetail.Signatory);
 
+    /// <summary>The radiologists who sign the Chest X-ray Radiologic Report.</summary>
+    public static readonly EntryField Radiologist = new("Radiologist", EntryKind.SingleLine, Detail: EntryDetail.Signatory);
+
     /// <summary>The lists whose entries sign results, in the order the Signatures screen shows them.</summary>
-    public static readonly IReadOnlyList<EntryField> Signatories = [MedicalTechnologist, Pathologist, Physician];
+    public static readonly IReadOnlyList<EntryField> Signatories = [MedicalTechnologist, Pathologist, Physician, Radiologist];
 
     // Lists that belong to one result screen (the legacy screens kept them per module as well).
     public static readonly EntryField StoolColor = new("Color", EntryKind.SingleLine, ModuleIds.StoolFecalysis);
@@ -97,6 +100,12 @@ public static class EntryFields
     public static readonly EntryField UrinalysisRemarks = new("Remarks", EntryKind.MultiLine, ModuleIds.Urinalysis);
     public static readonly EntryField PhysicalExaminationRemarks = new("Remarks", EntryKind.MultiLine, ModuleIds.PhysicalExamination);
     public static readonly EntryField ClinicalMicroscopyRemarks = new("Remarks", EntryKind.MultiLine, ModuleIds.ClinicalMicroscopy);
+
+    // The Chest X-ray has no Remarks on paper; the list exists because every result screen names one (it is never shown).
+    public static readonly EntryField ChestXrayRemarks = new("Remarks", EntryKind.MultiLine, ModuleIds.ChestXray);
+    public static readonly EntryField ChestXrayExamination = new("Examination", EntryKind.SingleLine, ModuleIds.ChestXray);
+    public static readonly EntryField ChestXrayFindings = new("Findings", EntryKind.MultiLine, ModuleIds.ChestXray);
+    public static readonly EntryField ChestXrayImpression = new("Impression", EntryKind.SingleLine, ModuleIds.ChestXray);
     public static readonly EntryField MedicalExamReportRemarks = new("Remarks", EntryKind.MultiLine, ModuleIds.MedicalExamReport);
 
     // Annual Physical Exam

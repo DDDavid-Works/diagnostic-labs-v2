@@ -1183,6 +1183,41 @@ BEGIN
     ORDER BY MIN(n.Id);
 END
 
+-- The Chest X-ray form (a form added after the legacy app): its module linked to the Chest X-ray service, its lists, the Radiologist list and the saved defaults (the ChestXray migration, on the imported rows)
+IF EXISTS (SELECT 1 FROM Modules WHERE Id = 6) AND NOT EXISTS (SELECT 1 FROM Modules WHERE Id = 36)
+BEGIN
+    DECLARE @serviceIdCx bigint = (SELECT TOP 1 s.Id FROM Services s WHERE s.ServiceName = N'Chest X-ray' AND NOT EXISTS (SELECT 1 FROM Modules m WHERE m.ServiceId = s.Id) ORDER BY s.IsActive DESC, s.Id);
+    IF @serviceIdCx IS NULL
+    BEGIN
+        INSERT INTO Services (ServiceName, ServiceDescription, Price, CreatedAtUtc, UpdatedAtUtc, IsActive) VALUES (N'Chest X-ray', N'Chest X-ray', 0, SYSUTCDATETIME(), SYSUTCDATETIME(), 1);
+        SET @serviceIdCx = SCOPE_IDENTITY();
+    END
+    INSERT INTO Modules (Id, ModuleTypeId, ModuleName, HasView, HasCreate, HasEdit, HasDelete, HasSearch, HasPrint, HasShowList, HasSetDefaults, Icon, SortOrder, IsActive, ServiceId)
+    SELECT 36, ModuleTypeId, N'Chest X-ray', HasView, HasCreate, HasEdit, HasDelete, HasSearch, HasPrint, HasShowList, HasSetDefaults, Icon, 17, 1, @serviceIdCx FROM Modules WHERE Id = 6;
+END
+IF EXISTS (SELECT 1 FROM Modules WHERE Id = 36)
+BEGIN
+    DECLARE @normalCx nvarchar(400) = CONCAT(N'Lung fields are clear.', CHAR(13), CHAR(10), N'Heart and great vessels are within normal size and configuration.', CHAR(13), CHAR(10), N'Other chest structures are unremarkable.');
+    IF NOT EXISTS (SELECT 1 FROM LookupValues WHERE ModuleId IS NULL AND Kind = 2 AND FieldName = N'Radiologist')
+        INSERT INTO LookupValues (ModuleId, Kind, FieldName, Title, Value, LicenseNo, CreatedAtUtc, UpdatedAtUtc, IsActive)
+        VALUES (NULL, 2, N'Radiologist', NULL, N'FELICITO C. SARMIENTO, M.D., FPCR', NULL, SYSUTCDATETIME(), SYSUTCDATETIME(), 1);
+    IF NOT EXISTS (SELECT 1 FROM LookupValues WHERE ModuleId = 36 AND FieldName = N'Examination')
+        INSERT INTO LookupValues (ModuleId, Kind, FieldName, Title, Value, LicenseNo, CreatedAtUtc, UpdatedAtUtc, IsActive)
+        VALUES (36, 2, N'Examination', NULL, N'Chest X-ray PA', NULL, SYSUTCDATETIME(), SYSUTCDATETIME(), 1);
+    IF NOT EXISTS (SELECT 1 FROM LookupValues WHERE ModuleId = 36 AND FieldName = N'Impression')
+        INSERT INTO LookupValues (ModuleId, Kind, FieldName, Title, Value, LicenseNo, CreatedAtUtc, UpdatedAtUtc, IsActive)
+        VALUES (36, 2, N'Impression', NULL, N'NEGATIVE CHEST FINDINGS', NULL, SYSUTCDATETIME(), SYSUTCDATETIME(), 1);
+    IF NOT EXISTS (SELECT 1 FROM LookupValues WHERE ModuleId = 36 AND FieldName = N'Findings')
+        INSERT INTO LookupValues (ModuleId, Kind, FieldName, Title, Value, LicenseNo, CreatedAtUtc, UpdatedAtUtc, IsActive)
+        VALUES (36, 3, N'Findings', N'Normal chest', @normalCx, NULL, SYSUTCDATETIME(), SYSUTCDATETIME(), 1);
+    IF NOT EXISTS (SELECT 1 FROM ModuleDefaults WHERE ModuleId = 36)
+        INSERT INTO ModuleDefaults (ModuleId, Defaults, IsActive, CreatedAtUtc, UpdatedAtUtc) VALUES (36, N'{}', 1, SYSUTCDATETIME(), SYSUTCDATETIME());
+    UPDATE ModuleDefaults SET Defaults = JSON_MODIFY(Defaults, '$."Examination"', N'Chest X-ray PA') WHERE ModuleId = 36 AND ISJSON(Defaults) = 1 AND JSON_VALUE(Defaults, '$."Examination"') IS NULL;
+    UPDATE ModuleDefaults SET Defaults = JSON_MODIFY(Defaults, '$."Findings"', @normalCx) WHERE ModuleId = 36 AND ISJSON(Defaults) = 1 AND JSON_VALUE(Defaults, '$."Findings"') IS NULL;
+    UPDATE ModuleDefaults SET Defaults = JSON_MODIFY(Defaults, '$."Impression"', N'NEGATIVE CHEST FINDINGS') WHERE ModuleId = 36 AND ISJSON(Defaults) = 1 AND JSON_VALUE(Defaults, '$."Impression"') IS NULL;
+    UPDATE ModuleDefaults SET Defaults = JSON_MODIFY(Defaults, '$."Pathologist"', N'FELICITO C. SARMIENTO, M.D., FPCR') WHERE ModuleId = 36 AND ISJSON(Defaults) = 1 AND JSON_VALUE(Defaults, '$."Pathologist"') IS NULL;
+END
+
 -- Administrators get full access to every module, including those the legacy build did not have
 INSERT INTO UserPermissions (UserId, ModuleId, AllowCreate, AllowEdit, AllowDelete, AllowPrint, CreatedAtUtc, UpdatedAtUtc)
 SELECT u.Id, m.Id, 1, 1, 1, 1, SYSUTCDATETIME(), SYSUTCDATETIME() FROM Users u CROSS JOIN Modules m

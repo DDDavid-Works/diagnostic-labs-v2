@@ -206,7 +206,7 @@ $env:DL_ADMIN_PASSWORD = $null
 
 The seed creates:
 
-- the menu (6 module types, 34 modules, including Stations, Sales Report, Batch Print, Statement of Accounts and Custom Lab Form) and the 15 services the lab forms hang off, at **price 0** (the lab sets prices on the Services screen; the two unbuilt "Medical Examination" services are inactive);
+- the menu (6 module types, 35 modules, including Stations, Signatures, Sales Report, Batch Print, Statement of Accounts and Custom Lab Form), the 16 services the lab forms hang off (including Complete Blood Count, billed as a section of the Physical Examination sheet) and those sections, at **price 0** (the lab sets prices on the Services screen; the two unbuilt "Medical Examination" services and the Physical Examination sheet's own service are inactive);
 - the reference ranges for Hematology, Clinical Chemistry, Physical Examination and Clinical Microscopy (**the lab should confirm these**);
 - the Patients dropdowns (Gender, Civil Status);
 - the `Admin` user with the temporary password, which must be changed at first sign-in.
@@ -283,9 +283,9 @@ Rules that keep this safe:
 - Batch fixes into a few releases a week, not one per fix; note what changed for the lab.
 - Not tested on the real server yet: the backup step inside `Update-Server.ps1` and the `-RestoreDatabase` path. The rest (checks, schema.sql on an empty database, share swap, version order, rollback refusals, app-only rollback) ran against a scratch database and folder.
 
-## Next server update (after 1.0.2): notes
+## Update 1.0.3 (installed on the server): what it changed
 
-Pending for the next release, **1.0.3**. Three migrations: two change the client's live data (merge, rename), one only adds a column. Read this before running `Update-Server.ps1`.
+Release **1.0.3** (now running on the server). Kept as a record of what the update did. Three migrations: two change the client's live data (merge, rename), one only adds a column. Read this before running `Update-Server.ps1`.
 
 **What changes for the lab**
 
@@ -337,6 +337,59 @@ If the lab gave the Page 2 service a price, ask them what the Annual Physical Ex
 
 **Going back:** these migrations are not additive (a service is deleted and results are merged), and the 1.0.2 program refuses the newer database, so a rollback needs `Rollback-Server.ps1 -RestoreDatabase` (the pre-update backup; anything entered since is lost). Prefer a fixed release.
 
+## Next server update (after 1.0.3): notes
+
+For the next release, **1.0.4** (the server refuses a version that is not newer than its own, 1.0.3). Five migrations: **ServiceFormSections**, **DropRegistrationResultModule**, **Signatures**, **ClinicalMicroscopyAppearanceOthers** and **ChestXray**. They add three tables and rename columns; none deletes the lab's data. Read this before running `Update-Server.ps1`.
+
+**What changes for the lab**
+
+1. **Complete Blood Count, Urinalysis and Stool/Fecalysis can be entered as sections of the Physical Examination sheet** (migration `ServiceFormSections`).
+   - A registration with the lab's **Complete Blood Count** service opens the CBC section of its Physical Examination sheet. The migration uses the service with exactly that name; if the lab has none it creates one at **price 0**.
+   - Urinalysis and Stool/Fecalysis ask once whether the result goes on their own form or on the sheet; the choice is kept on the registration. Home chips, the Results-pending filter and Batch Print count a result in either place, and saving a result already entered in its other place asks first.
+   - The **Physical Examination service itself is switched off**: it can no longer be picked in a registration (its sections are billed instead). Older registrations keep it. (`DropRegistrationResultModule` only removes a helper column added by the first migration; nothing for the lab.)
+2. **Signatures** (migration `Signatures`): Settings → Signatures (administrators only) takes a scan of each medical technologist's, pathologist's and physician's signature; every printout draws it over the printed name (a "Print signatures" box in the preview and in Batch Print leaves them off). New table `SignatoryImages` (one picture per name, so it is in the backups).
+   - **Physician** becomes its own signatory list. The migration fills it **once**, from the Pathologist list (with licences) plus the names on the Annual PE's own "Physician Name" list. Check it after the update.
+3. **Clinical Microscopy follows the lab's new sketch** (migration `ClinicalMicroscopyAppearanceOthers`): Transparency becomes **Appearance** (the saved results keep their values; the entry list and saved default are renamed), a new **Others** line, a new order, "White/Red Blood Cells", "Amorphous Urates/PO4". The saved defaults change only where they still hold the shipped values: pH 5.0 - 7.5, WBC 0-3/hpf, Crystals /hpf, Casts /lpf (a value the lab changed is left alone).
+4. **Printing** (no migration): short forms (Urinalysis, Fecalysis, Serology, Immunology, Pregnancy Test, Clinical Chemistry 1 and 2, short custom forms) print on **half a Letter sheet, turned sideways** (the printer is asked for *Statement* paper); a form that does not fit goes on a whole sheet. Boxes no longer grow with their text: text that does not fit is cut off at a whole line. The photo box is gone from the screens and printouts (the stored photos stay in `LabReportPhotos`).
+   - **Check on the real printers before the lab depends on it:** does the driver offer Statement (half Letter) paper, and from which tray?
+5. **Registration** (no migration): a Payment choice under Price (Not yet / Paid / Charged to company) that records the payment or charge when the registration is saved, so the clerk needs the **Payments create right** to use it. A registration charged to a company shows "Charged to company" on Home instead of a Pay button.
+6. **Stations are set up with StationSetup.exe** (see `docs/STATION-SETUP.md`): the zip can carry it (`-IncludeStationSetup`) and `Update-Server.ps1` puts it in `C:\DiagnosticLabs\setup`.
+7. **Chest X-ray** (migration `ChestXray`): a new result form (Radiologic Report, whole Letter sheet) after Physical Examination (Walk-In) in the results menu, with File No, Examination, Findings and Impression; the radiologist is the only signatory. It uses the lab's existing **Chest X-ray** service (or creates one at **price 0** if there is none with exactly that name), so registrations with that service get a Chest X-ray chip on Home. A new **Radiologist** signatory list starts with FELICITO C. SARMIENTO, M.D., FPCR, and the form's defaults fill a normal chest (Chest X-ray PA, normal findings, NEGATIVE CHEST FINDINGS). New table `ChestXrayReports`.
+
+**What the update does to existing data** (all inside `schema.sql`): adds `ServiceFormSections` (the CBC, Urinalysis and Fecalysis sections of the Physical Examination sheet), `SignatoryImages` and `ChestXrayReports`; adds the Signatures and Chest X-ray modules and the Physician and Radiologist lists; renames the Clinical Microscopy columns and lists as above; switches off one service. It deletes nothing and merges no results, but the renamed columns mean the 1.0.3 program cannot run on the updated database.
+
+**Before the update** (on the server, read only; save the output next to `update.log`):
+
+```sql
+SELECT Id, ServiceName, Price, IsActive FROM Services WHERE ServiceName IN (N'Complete Blood Count', N'Physical Examination');   -- no CBC row: the update creates one at price 0
+SELECT COUNT(*) AS PhysicianRowsNow FROM LookupValues WHERE ModuleId IS NULL AND Kind = 2 AND FieldName = N'Physician';          -- 0 expected; if not 0 the copy is skipped
+SELECT COUNT(*) AS PathologistNames FROM LookupValues WHERE ModuleId IS NULL AND Kind = 2 AND FieldName = N'Pathologist' AND IsActive = 1;
+SELECT COUNT(*) AS PhysicianNamesOnAnnualPE FROM LookupValues WHERE ModuleId = 16 AND FieldName = N'Physician Name' AND IsActive = 1;
+SELECT COUNT(*) AS MicroscopyResults FROM LabReports WHERE ReportType = N'ClinicalMicroscopy' AND IsDeleted = 0;
+SELECT Id, ServiceName, Price, IsActive FROM Services WHERE ServiceName = N'Chest X-ray';   -- no row: the update creates one at price 0
+SELECT JSON_VALUE(Defaults, '$.PHReference') AS pH, JSON_VALUE(Defaults, '$.WBCReference') AS WBC FROM ModuleDefaults WHERE ModuleId = 30;
+```
+
+**Steps**
+
+1. **Build PC:** pull `main`, `dotnet test` green, make sure `db\schema.sql` is regenerated (the script refuses to pack otherwise), then `.\tools\deploy\Publish-Release.ps1 -Version 1.0.4 -Zip -IncludeStationSetup` → `artifacts\release-1.0.4.zip`.
+2. Carry the zip to the server (AnyDesk file transfer) into `D:\Drop`.
+3. **Server, outside lab hours, everyone out of the app:** run the read-only SQL above in SSMS and save its output.
+4. Elevated PowerShell: `.\Update-Server.ps1 -Release D:\Drop\release-1.0.4.zip` (`-BackupDir` is remembered). It stops if the backup fails; read `update.log` if it stops anywhere.
+5. Open the app on the server PC and check the version is 1.0.4 (Settings → Stations shows it). Then work through **After the update**.
+
+**After the update**
+
+- **Services:** set the price of **Complete Blood Count** if the update created it (price 0), and check the Physical Examination service now shows as switched off.
+- **Signatures:** an administrator opens Settings → Signatures and adds the scans for the people who sign; print one result and check the signature sits over the name. Check the Physician names and licences shown there and fix them if they are wrong.
+- **Chest X-ray:** register a patient with Chest X-ray, open it from Home (the normal-chest defaults are filled in), print it: one whole sheet, the radiologist's name at the foot. Set the service price if the update created it (price 0). Add the radiologist's signature in Settings → Signatures.
+- **Clinical Microscopy:** open an old result (Appearance shows what Transparency held) and print a new one; check the Appearance, Others and reference ranges.
+- **Physical Examination sheet:** register a patient with CBC and open it from Home; register Urinalysis and see the "own form or the sheet" question.
+- **Printers:** print one short form (Urinalysis) on each real printer: half sheet, nothing cut off. Print a Clinical Chemistry result to PDF as well.
+- **Users:** clerks who register and settle payments need the Payments create right (the Payment choice at registration). Give the X-ray staff the **Chest X-ray** rights (a new module, so other users do not have them yet).
+- Stations pick the release up on their next launch; the yellow bar appears on one left open. Settings → Stations shows who is still "Behind".
+
+**Going back:** the 1.0.3 program refuses the updated database, so a rollback needs `Rollback-Server.ps1 -RestoreDatabase` (the pre-update backup; anything entered since is lost). Prefer a fixed release (1.0.5).
 ## Server install script
 
 `tools/deploy/Install-Server.ps1` sets up the server in one pass and is safe to run again; `tools/deploy/Make-ServerKit.ps1` packs it with the db scripts into `artifacts/server-kit.zip` (copy that to the server by USB).

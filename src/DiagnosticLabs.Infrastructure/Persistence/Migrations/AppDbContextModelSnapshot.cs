@@ -1584,6 +1584,32 @@ namespace DiagnosticLabs.Infrastructure.Persistence.Migrations
                     b.ToTable("AnnualPhysicalExamReports", (string)null);
                 });
 
+            modelBuilder.Entity("DiagnosticLabs.Domain.Lab.Reports.ChestXrayReport", b =>
+                {
+                    b.Property<long>("LabReportId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Examination")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("FileNo")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Findings")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("Impression")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("LabReportId");
+
+                    b.ToTable("ChestXrayReports", (string)null);
+                });
+
             modelBuilder.Entity("DiagnosticLabs.Domain.Lab.Reports.ClinicalChemistry1Report", b =>
                 {
                     b.Property<long>("LabReportId")
@@ -4244,6 +4270,17 @@ namespace DiagnosticLabs.Infrastructure.Persistence.Migrations
                     b.HasOne("DiagnosticLabs.Domain.Lab.LabReport", "LabReport")
                         .WithOne()
                         .HasForeignKey("DiagnosticLabs.Domain.Lab.Reports.AnnualPhysicalExamReport", "LabReportId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("LabReport");
+                });
+
+            modelBuilder.Entity("DiagnosticLabs.Domain.Lab.Reports.ChestXrayReport", b =>
+                {
+                    b.HasOne("DiagnosticLabs.Domain.Lab.LabReport", "LabReport")
+                        .WithOne()
+                        .HasForeignKey("DiagnosticLabs.Domain.Lab.Reports.ChestXrayReport", "LabReportId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
