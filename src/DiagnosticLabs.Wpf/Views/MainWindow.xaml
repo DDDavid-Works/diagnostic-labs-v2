@@ -81,12 +81,39 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate>
               <Expander Header="{Binding Name}" IsExpanded="True" Margin="6,4" FontWeight="SemiBold">
-                <ItemsControl ItemsSource="{Binding Items}" FontWeight="Normal">
+                <!-- Lab Results items can be dragged into the user's own order (kept on this PC); see MainWindow.xaml.cs -->
+                <ItemsControl ItemsSource="{Binding Items}" FontWeight="Normal" Tag="{Binding}" AllowDrop="{Binding CanReorder}"
+                              PreviewMouseLeftButtonDown="MenuItems_OnPreviewMouseLeftButtonDown" PreviewMouseMove="MenuItems_OnPreviewMouseMove"
+                              DragOver="MenuItems_OnDragOver" DragLeave="MenuItems_OnDragLeave" Drop="MenuItems_OnDrop">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <Button Content="{Binding Name}" Style="{StaticResource MenuButton}"
+                      <Button Content="{Binding Name}"
+                              Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}"
                               CommandParameter="{Binding}"
-                              Command="{Binding DataContext.OpenModuleCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                              Command="{Binding DataContext.OpenModuleCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                        <Button.Style>
+                          <Style TargetType="Button" BasedOn="{StaticResource MenuButton}">
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Tag.CanReorder, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="True">
+                                <Setter Property="ToolTip" Value="Drag to change the order (kept on this PC)" />
+                                <Setter Property="ContextMenu">
+                                  <Setter.Value>
+                                    <ContextMenu>
+                                      <MenuItem Header="Move up" CommandParameter="{Binding}"
+                                                Command="{Binding PlacementTarget.Tag.MoveMenuItemUpCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                      <MenuItem Header="Move down" CommandParameter="{Binding}"
+                                                Command="{Binding PlacementTarget.Tag.MoveMenuItemDownCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                      <Separator />
+                                      <MenuItem Header="Reset to default order"
+                                                Command="{Binding PlacementTarget.Tag.ResetMenuOrderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                    </ContextMenu>
+                                  </Setter.Value>
+                                </Setter>
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Button.Style>
+                      </Button>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>

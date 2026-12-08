@@ -137,6 +137,7 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<IReportPreviewDialog, ReportPreviewDialog>();
         builder.Services.AddSingleton<DiagnosticLabs.Application.Stations.IAppInfo, AppInfo>();
         builder.Services.AddSingleton<IUpdateChecker, UpdateChecker>();
+        builder.Services.AddSingleton<IMenuOrderStore, MenuOrderStore>();
         builder.Services.AddTransient<StationsViewModel>();
         builder.Services.AddTransient<SignaturesViewModel>();
         builder.Services.AddTransient<LoginViewModel>();

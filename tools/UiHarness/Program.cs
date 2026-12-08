@@ -156,6 +156,7 @@ internal static partial class Program
     private static MainWindow _main = null!;
     private static MainViewModel _mainVm = null!;
     private static string _out = "";
+    private static string MenuOrderFile => Path.Combine(_out, "menu-order.json");
     private static int _failures;
 
     [STAThread]
@@ -188,6 +189,9 @@ internal static partial class Program
         services.AddSingleton<IReportPreviewDialog, CapturePreview>();
         services.AddSingleton<DiagnosticLabs.Application.Stations.IAppInfo, FakeAppInfo>();
         services.AddSingleton<IUpdateChecker, FakeUpdates>();
+        // the menu order lives in the output folder, never in the user's own profile; every run starts from the default order
+        File.Delete(MenuOrderFile);
+        services.AddSingleton<IMenuOrderStore>(sp => new MenuOrderStore(sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<MenuOrderStore>>(), MenuOrderFile));
         foreach (var vm in new[]
                  {
                      typeof(PatientsViewModel), typeof(RegistrationsViewModel), typeof(PaymentsViewModel), typeof(StoolFecalysisViewModel), typeof(UrinalysisViewModel), typeof(HematologyViewModel), typeof(PhysicalExaminationViewModel), typeof(ClinicalMicroscopyViewModel), typeof(ChestXrayViewModel), typeof(MedicalExamReportViewModel), typeof(SerologyViewModel), typeof(ImmunologyViewModel), typeof(PregnancyTestViewModel), typeof(ClinicalChemistryViewModel), typeof(ClinicalChemistry1ViewModel), typeof(ClinicalChemistry2ViewModel), typeof(HomeViewModel), typeof(AnnualPhysicalExamViewModel), typeof(CompaniesViewModel), typeof(DepartmentsViewModel), typeof(ServicesViewModel),
@@ -251,6 +255,9 @@ internal static partial class Program
         if (_out.EndsWith("designer")) { DesignerChecks(provider); Console.WriteLine($"binding errors: {bindingErrors.Count}"); foreach (var e in bindingErrors.Take(8)) Console.WriteLine("  " + e); _main.Close(); return _failures; }
         if (_out.EndsWith("users")) { UsersChecks(provider); _main.Close(); return _failures; }
         if (_out.EndsWith("builder")) { BuilderChecks(provider); _main.Close(); return _failures; }
+        // menudrag: the window stays open for 4 minutes so the Lab Results menu can be dragged by hand (a real mouse drag cannot be scripted here)
+        if (_out.EndsWith("menudrag")) { _main.WindowState = WindowState.Normal; _main.Width = 1366; _main.Height = 728; _main.Activate(); Pump(240000); Console.WriteLine(string.Join(",", _mainVm.Menu.First(g => g.CanReorder).Items.Select(i => i.Name))); _main.Close(); return 0; }
+        if (_out.EndsWith("menuorder")) { MenuOrderChecks(); Console.WriteLine($"binding errors: {bindingErrors.Count}"); foreach (var e in bindingErrors.Take(8)) Console.WriteLine("  " + e); _main.Close(); return _failures + bindingErrors.Count; }
         if (_out.EndsWith("small")) { SmallScreenShots(); _main.Close(); return 0; }
         if (_out.EndsWith("layout")) { LayoutShots(); _main.Close(); return 0; }
 

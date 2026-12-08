@@ -12,12 +12,14 @@ public class MenuServiceTests
     {
         var db = _env.CreateDb();
         var regular = new ModuleType { Id = 1, ModuleTypeName = "Registration", SortOrder = 1, IsActive = true };
-        var settings = new ModuleType { Id = 2, ModuleTypeName = "Settings", SortOrder = 2, IsActive = true, IsAdmin = true };
+        var settings = new ModuleType { Id = 2, ModuleTypeName = "Settings", SortOrder = 3, IsActive = true, IsAdmin = true };
+        var labResults = new ModuleType { Id = 3, ModuleTypeName = "Lab Results", SortOrder = 2, IsActive = true };
         db.Modules.AddRange(
             new Module { Id = 2, ModuleName = "Patients", ModuleType = regular, SortOrder = 1, IsActive = true },
             new Module { Id = 3, ModuleName = "Companies", ModuleType = regular, SortOrder = 2, IsActive = true },
             new Module { Id = 4, ModuleName = "Retired", ModuleType = regular, SortOrder = 3, IsActive = false },
-            new Module { Id = 27, ModuleName = "Users", ModuleType = settings, SortOrder = 1, IsActive = true });
+            new Module { Id = 27, ModuleName = "Users", ModuleType = settings, SortOrder = 1, IsActive = true },
+            new Module { Id = ModuleIds.Urinalysis, ModuleName = "Urinalysis", ModuleType = labResults, SortOrder = 1, IsActive = true });
         await db.SaveChangesAsync();
 
         _env.Session.SignIn(new AuthenticatedUser(
@@ -48,7 +50,15 @@ public class MenuServiceTests
     {
         var menu = await (await CreateAsync(isAdmin: true)).GetMenuAsync();
 
-        Assert.Equal(["Registration", "Settings"], menu.Select(g => g.Name));
+        Assert.Equal(["Registration", "Lab Results", "Settings"], menu.Select(g => g.Name));
         Assert.Equal(["Patients", "Companies"], menu[0].Items.Select(i => i.Name));
+    }
+
+    [Fact]
+    public async Task Only_the_Lab_Results_group_can_be_reordered()
+    {
+        var menu = await (await CreateAsync(isAdmin: true)).GetMenuAsync();
+
+        Assert.Equal(["Lab Results"], menu.Where(g => g.CanReorder).Select(g => g.Name));
     }
 }

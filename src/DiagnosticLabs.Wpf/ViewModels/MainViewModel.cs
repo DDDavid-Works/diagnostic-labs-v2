@@ -21,6 +21,7 @@ public partial class MainViewModel(
     INavigationService navigation,
     IAppInfo appInfo,
     IUpdateChecker updates,
+    IMenuOrderStore menuOrder,
     ILogger<MainViewModel> logger) : ViewModelBase(logger)
 {
     /// <summary>How often an open program reports itself to the Stations list and looks for a new release on the share.</summary>
@@ -65,7 +66,7 @@ public partial class MainViewModel(
 
     public string Greeting => $"Signed in as {session.FullName}";
 
-    public ObservableCollection<MenuGroup> Menu { get; } = [];
+    public ObservableCollection<MenuGroupViewModel> Menu { get; } = [];
 
     // The first thing after signing in is the list of today's registrations (it is created when the menu has loaded).
     [ObservableProperty]
@@ -221,9 +222,7 @@ public partial class MainViewModel(
         navigation.ResultHandler = OpenResult;
         navigation.MenuChangedHandler = RefreshMenu;
         var groups = await runner.RunAsync<IMenuService, IReadOnlyList<MenuGroup>>(s => s.GetMenuAsync());
-        Menu.Clear();
-        foreach (var group in groups)
-            Menu.Add(group);
+        FillMenu(groups);
 
         CurrentPage = services.GetRequiredService<HomeViewModel>();
         StartMonitoring();
@@ -248,14 +247,61 @@ public partial class MainViewModel(
         try
         {
             var groups = await runner.RunAsync<IMenuService, IReadOnlyList<MenuGroup>>(s => s.GetMenuAsync());
-            Menu.Clear();
-            foreach (var group in groups)
-                Menu.Add(group);
+            FillMenu(groups);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "The menu could not be reloaded");
         }
+    }
+
+    /// <summary>Shows the menu; the Lab Results group in the order saved on this PC.</summary>
+    private void FillMenu(IReadOnlyList<MenuGroup> groups)
+    {
+        var saved = menuOrder.Load();
+        Menu.Clear();
+        foreach (var group in groups)
+            Menu.Add(new MenuGroupViewModel(group.Name, group.CanReorder, group.CanReorder ? MenuOrder.Apply(group.Items, saved) : group.Items));
+    }
+
+    // ---- the user's own order of the Lab Results menu (dragged, or Move up / Move down), kept on this PC ----
+
+    /// <summary>Moves a Lab Results item to a new place in its group and saves the order on this PC; other groups keep the database order.</summary>
+    public void MoveMenuItem(MenuItem item, int newIndex)
+    {
+        var group = Menu.FirstOrDefault(g => g.CanReorder && g.Items.Contains(item));
+        if (group is null)
+            return;
+
+        var oldIndex = group.Items.IndexOf(item);
+        newIndex = Math.Clamp(newIndex, 0, group.Items.Count - 1);
+        if (oldIndex == newIndex)
+            return;
+
+        group.Items.Move(oldIndex, newIndex);
+        menuOrder.Save(MenuOrder.Merge(menuOrder.Load(), [.. group.Items.Select(i => i.ModuleId)]));
+    }
+
+    [RelayCommand]
+    private void MoveMenuItemUp(MenuItem? item)
+    {
+        if (item is not null && Menu.FirstOrDefault(g => g.CanReorder && g.Items.Contains(item)) is { } group)
+            MoveMenuItem(item, group.Items.IndexOf(item) - 1);
+    }
+
+    [RelayCommand]
+    private void MoveMenuItemDown(MenuItem? item)
+    {
+        if (item is not null && Menu.FirstOrDefault(g => g.CanReorder && g.Items.Contains(item)) is { } group)
+            MoveMenuItem(item, group.Items.IndexOf(item) + 1);
+    }
+
+    /// <summary>Forgets the order saved on this PC and shows the Lab Results menu in the default order again.</summary>
+    [RelayCommand]
+    private Task ResetMenuOrderAsync()
+    {
+        menuOrder.Save([]);
+        return RefreshMenuAsync();
     }
 
     /// <summary>Opens Payments with a registration already loaded (from "Pay now" on the registration screen).</summary>
