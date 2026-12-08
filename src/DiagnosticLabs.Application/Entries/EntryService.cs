@@ -108,6 +108,9 @@ public static class EntryFields
     public static readonly EntryField ChestXrayImpression = new("Impression", EntryKind.SingleLine, ModuleIds.ChestXray);
     public static readonly EntryField MedicalExamReportRemarks = new("Remarks", EntryKind.MultiLine, ModuleIds.MedicalExamReport);
 
+    // The reasons for a refund, picked on the Refunds screen (a reason may also be typed, or left out).
+    public static readonly EntryField RefundReason = new("Reason", EntryKind.SingleLine, ModuleIds.Refunds);
+
     // Annual Physical Exam
     public static readonly EntryField ApeEnt = new("ENT", EntryKind.SingleLine, ModuleIds.AnnualPhysicalExam);
     public static readonly EntryField ApeGastroenterology = new("Gastroenterology", EntryKind.SingleLine, ModuleIds.AnnualPhysicalExam);

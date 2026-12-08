@@ -59,6 +59,12 @@ public static class ModuleIds
     /// <summary>The Chest X-ray Radiologic Report, signed by the radiologist (added after the legacy modules; the Apicolordotic view will be a form of its own).</summary>
     public const int ChestXray = 36;
 
+    /// <summary>Refunds under Sales: money given back for tests of a registration that will not be done (added after the legacy modules).</summary>
+    public const int Refunds = 37;
+
+    /// <summary>The Refunds Report under Reports: the refunds given in a period (added after the legacy modules).</summary>
+    public const int RefundsReport = 38;
+
     /// <summary>Modules of the forms made in the Custom Lab Form designer take ids from here up, so they never meet an id added later for a built-in module.</summary>
     public const int FirstCustomForm = 1000;
 

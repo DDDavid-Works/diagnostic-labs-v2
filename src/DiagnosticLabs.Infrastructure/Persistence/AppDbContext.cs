@@ -39,6 +39,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     public DbSet<Payment> Payments => Set<Payment>();
 
+    public DbSet<Refund> Refunds => Set<Refund>();
+
+    public DbSet<RefundLine> RefundLines => Set<RefundLine>();
+
     public DbSet<StatementOfAccount> StatementsOfAccount => Set<StatementOfAccount>();
 
     public DbSet<StatementOfAccountLine> StatementOfAccountLines => Set<StatementOfAccountLine>();

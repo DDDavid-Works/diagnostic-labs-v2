@@ -161,6 +161,7 @@ internal sealed class PatientRegistrationConfiguration : IEntityTypeConfiguratio
         builder.HasOne(r => r.Discount).WithMany().HasForeignKey(r => r.DiscountId);
         builder.HasMany(r => r.Services).WithOne(s => s.PatientRegistration).HasForeignKey(s => s.PatientRegistrationId);
         builder.HasMany(r => r.Payments).WithOne(p => p.PatientRegistration).HasForeignKey(p => p.PatientRegistrationId);
+        builder.HasMany(r => r.Refunds).WithOne(p => p.PatientRegistration).HasForeignKey(p => p.PatientRegistrationId);
         builder.HasIndex(r => r.RegistrationCode).IsUnique().HasFilter(Filters.NotDeleted);
         builder.HasIndex(r => r.InputDate);
     }
@@ -197,6 +198,29 @@ internal sealed class PaymentConfiguration : IEntityTypeConfiguration<Payment>
         builder.Property(p => p.Type).HasConversion<int>();
         builder.ToTable(t => t.HasCheckConstraint("CK_Payments_Amount", "[PaymentAmount] > 0 OR ([Type] = 1 AND [PaymentAmount] >= 0)"));
         builder.HasIndex(p => p.PaymentDate);
+    }
+}
+
+internal sealed class RefundConfiguration : IEntityTypeConfiguration<Refund>
+{
+    public void Configure(EntityTypeBuilder<Refund> builder)
+    {
+        builder.Property(r => r.Reason).HasMaxLength(300);
+        builder.ToTable(t => t.HasCheckConstraint("CK_Refunds_Amount", "[RefundAmount] >= 0"));
+        builder.HasIndex(r => r.RefundDate);
+        builder.HasMany(r => r.Lines).WithOne(l => l.Refund).HasForeignKey(l => l.RefundId);
+    }
+}
+
+internal sealed class RefundLineConfiguration : IEntityTypeConfiguration<RefundLine>
+{
+    public void Configure(EntityTypeBuilder<RefundLine> builder)
+    {
+        builder.ToTable(t => t.HasCheckConstraint("CK_RefundLines_Amount", "[Amount] >= 0"));
+        builder.HasOne(l => l.PatientRegistrationService).WithMany(s => s.RefundLines).HasForeignKey(l => l.PatientRegistrationServiceId);
+
+        // A test is refunded once (a deleted refund frees it again).
+        builder.HasIndex(l => l.PatientRegistrationServiceId).IsUnique().HasFilter(Filters.NotDeleted);
     }
 }
 

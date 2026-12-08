@@ -547,6 +547,211 @@
     </ctl:CrudLayout>
   </DataTemplate>
 
+  <!-- ===================================================== Refunds (laid out like Payments) -->
+  <DataTemplate DataType="{x:Type vm:RefundsViewModel}">
+    <ctl:CrudLayout FormMaxWidth="900">
+      <ctl:CrudLayout.SearchFilters>
+        <StackPanel Margin="0,0,0,8">
+          <ComboBox ItemsSource="{Binding FilterCompanies}" SelectedValuePath="Id" DisplayMemberPath="Name"
+                    SelectedValue="{Binding CompanyFilterId}" ToolTip="Only show refunds of one company" />
+          <DockPanel Margin="0,6,0,0" LastChildFill="True">
+            <Button DockPanel.Dock="Right" icn:ButtonIcon.Data="{StaticResource Icon.Funnel}" Content="Clear filters" Margin="8,0,0,0" Command="{Binding ClearFiltersCommand}" />
+            <DatePicker SelectedDate="{Binding DateFilter}" ToolTip="Only show refunds given on one day" />
+          </DockPanel>
+        </StackPanel>
+      </ctl:CrudLayout.SearchFilters>
+
+      <ctl:CrudLayout.GridContent>
+        <DataGrid ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem, Mode=TwoWay}">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Date" Binding="{Binding RefundDate, StringFormat='dd MMM yy'}" Width="75" />
+            <DataGridTextColumn Header="Registration" Binding="{Binding RegistrationCode}" Width="138" />
+            <DataGridTextColumn Header="Patient" Binding="{Binding PatientName}" Width="*" />
+            <DataGridTextColumn Header="Amount" Binding="{Binding Amount, StringFormat=N2}" Width="75" />
+          </DataGrid.Columns>
+        </DataGrid>
+      </ctl:CrudLayout.GridContent>
+
+      <ctl:CrudLayout.FooterContent>
+        <StackPanel Orientation="Horizontal">
+          <Button icn:ButtonIcon.Data="{StaticResource Icon.Save}" Content="Save &amp; New" Command="{Binding SaveAndNewCommand}" IsEnabled="{Binding CanSave}"
+                  ToolTip="Save, then start the next refund (Ctrl+S saves)" />
+          <Button icn:ButtonIcon.Data="{StaticResource Icon.Print}" Content="Print slip" Margin="8,0,0,0" Command="{Binding PrintSlipCommand}"
+                  ToolTip="Print the refund slip for the patient to sign (save the refund first)" />
+        </StackPanel>
+      </ctl:CrudLayout.FooterContent>
+
+      <ctl:CrudLayout.FormContent>
+        <WrapPanel Orientation="Horizontal">
+
+          <!-- The registration and its tests -->
+          <StackPanel Width="460" Margin="0,0,24,10">
+            <TextBlock Text="Registration" FontWeight="SemiBold" FontSize="15" Margin="0,4,0,0" />
+
+            <TextBlock Text="Registration code or patient name" Style="{StaticResource FieldLabel}" />
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <Grid Grid.Column="0">
+                <TextBox Padding="6,5,28,5" Tag="Autofocus" Text="{Binding FindText, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="Type a code and press Enter, or start typing a name and pick the registration">
+                  <TextBox.InputBindings>
+                    <KeyBinding Key="Return" Command="{Binding FindCommand}" />
+                  </TextBox.InputBindings>
+                </TextBox>
+                <Path Style="{StaticResource SearchGlyph}" />
+                <Popup PlacementTarget="{Binding RelativeSource={RelativeSource AncestorType=Grid}}" Placement="Bottom" StaysOpen="True"
+                       Width="{Binding PlacementTarget.ActualWidth, RelativeSource={RelativeSource Self}}">
+                  <Popup.Style>
+                    <Style TargetType="Popup">
+                      <Setter Property="IsOpen" Value="False" />
+                      <Style.Triggers>
+                        <MultiDataTrigger>
+                          <MultiDataTrigger.Conditions>
+                            <Condition Binding="{Binding HasSuggestions}" Value="True" />
+                            <Condition Binding="{Binding PlacementTarget.IsKeyboardFocusWithin, RelativeSource={RelativeSource Self}}" Value="True" />
+                          </MultiDataTrigger.Conditions>
+                          <Setter Property="IsOpen" Value="True" />
+                        </MultiDataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Popup.Style>
+                  <Border Background="White" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1">
+                    <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <ItemsControl ItemsSource="{Binding Suggestions}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                         <Button Style="{StaticResource SuggestionButton}" CommandParameter="{Binding}" Command="{Binding DataContext.PickSuggestionCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                          <Grid>
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                              <TextBlock Text="{Binding PatientName}" FontWeight="SemiBold" />
+                              <TextBlock Foreground="{StaticResource MutedTextBrush}" FontSize="11">
+                                <Run Text="{Binding RegistrationCode, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Date, Mode=OneWay, StringFormat='dd MMM yy'}" />
+                              </TextBlock>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" VerticalAlignment="Center" Margin="12,0,2,0"
+                                       Text="{Binding Balance, StringFormat='Refunded {0:N2}'}" Foreground="{StaticResource MutedTextBrush}" />
+                          </Grid>
+                         </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    </ScrollViewer>
+                  </Border>
+                </Popup>
+              </Grid>
+              <Button Grid.Column="1" icn:ButtonIcon.Data="{StaticResource Icon.Search}" Content="Find" Margin="8,0,0,0" MinWidth="64" Command="{Binding FindCommand}" />
+            </Grid>
+
+            <StackPanel Visibility="{Binding HasRegistration, Converter={StaticResource BoolToVis}}">
+              <DockPanel Margin="0,12,0,0">
+                <Button DockPanel.Dock="Right" Content="Different registration" Padding="8,2" MinWidth="0" VerticalAlignment="Top"
+                        Command="{Binding ChangeRegistrationCommand}"
+                        Visibility="{Binding CanChangeRegistration, Converter={StaticResource BoolToVis}}" />
+                <StackPanel>
+                  <TextBlock Text="{Binding Registration.PatientName}" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap" />
+                  <TextBlock Foreground="{StaticResource MutedTextBrush}">
+                    <Run Text="{Binding Registration.RegistrationCode, Mode=OneWay}" /><Run Text="  -  " /><Run Text="{Binding Registration.Date, Mode=OneWay, StringFormat='dd MMM yyyy'}" />
+                  </TextBlock>
+                  <TextBlock Foreground="{StaticResource MutedTextBrush}" Text="{Binding Registration.CompanyName}" />
+                </StackPanel>
+              </DockPanel>
+
+              <TextBlock Text="Tests to refund" Style="{StaticResource FieldLabel}" Margin="0,12,0,3" />
+              <DataGrid ItemsSource="{Binding Tests}" Height="180" CanUserSortColumns="False" IsReadOnly="False" SelectionUnit="Cell"
+                        IsEnabled="{Binding CanRefund}">
+                <DataGrid.Columns>
+                  <DataGridTemplateColumn Header="" Width="34">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanSelect}"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="Refund this test" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTemplateColumn Header="Test" Width="*">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <StackPanel VerticalAlignment="Center">
+                          <TextBlock Text="{Binding ServiceName}" ToolTip="{Binding ServiceName}" TextTrimming="CharacterEllipsis" />
+                          <TextBlock Text="{Binding Status}" FontSize="11" Foreground="{StaticResource MutedTextBrush}"
+                                     Visibility="{Binding HasStatus, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTextColumn Header="Price" Binding="{Binding Price, StringFormat=N2}" Width="76" IsReadOnly="True">
+                    <DataGridTextColumn.ElementStyle>
+                      <Style TargetType="TextBlock">
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                      </Style>
+                    </DataGridTextColumn.ElementStyle>
+                  </DataGridTextColumn>
+                  <DataGridTextColumn Header="After discount" Binding="{Binding Value, StringFormat=N2}" Width="96" IsReadOnly="True">
+                    <DataGridTextColumn.ElementStyle>
+                      <Style TargetType="TextBlock">
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                      </Style>
+                    </DataGridTextColumn.ElementStyle>
+                  </DataGridTextColumn>
+                  <DataGridTemplateColumn Header="Refund" Width="90">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <TextBox Text="{Binding Amount, StringFormat=N2, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsSelected}"
+                                 HorizontalContentAlignment="Right" Padding="4,1" ToolTip="What is given back for this test (at most what it came to after the discount)" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                </DataGrid.Columns>
+              </DataGrid>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- The refund -->
+          <StackPanel Width="340" Margin="0,0,0,10" IsEnabled="{Binding HasRegistration}">
+            <TextBlock Text="Refund" FontWeight="SemiBold" FontSize="15" Margin="0,4,0,0" />
+
+            <TextBlock Text="{Binding Number}" Foreground="{StaticResource MutedTextBrush}" Margin="0,2,0,0" />
+
+            <TextBlock Text="Refund date" Style="{StaticResource FieldLabel}" />
+            <DatePicker SelectedDate="{Binding RefundDate}" IsEnabled="{Binding CanRefund}" />
+
+            <Grid Margin="0,12,0,0">
+              <TextBlock Text="Amount due" Foreground="{StaticResource MutedTextBrush}" />
+              <TextBlock HorizontalAlignment="Right" Text="{Binding AmountDue, StringFormat=N2}" />
+            </Grid>
+            <Grid Margin="0,6,0,0">
+              <TextBlock Text="Paid" Foreground="{StaticResource MutedTextBrush}" />
+              <TextBlock HorizontalAlignment="Right" Text="{Binding Paid, StringFormat=N2}" />
+            </Grid>
+            <Grid Margin="0,6,0,0">
+              <TextBlock Text="Refunded before" Foreground="{StaticResource MutedTextBrush}" />
+              <TextBlock HorizontalAlignment="Right" Text="{Binding RefundedBefore, StringFormat=N2}" />
+            </Grid>
+            <Border BorderBrush="{StaticResource BorderBrushSoft}" BorderThickness="0,1,0,0" Margin="0,10,0,0" />
+
+            <Grid Margin="0,10,0,0">
+              <TextBlock Text="Refund amount" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
+              <TextBlock HorizontalAlignment="Right" Text="{Binding Total, StringFormat=N2}" FontWeight="SemiBold" FontSize="20" />
+            </Grid>
+
+            <TextBlock Text="Reason (optional)" Style="{StaticResource FieldLabel}" />
+            <ctl:ChoiceBox ItemsSource="{Binding Reasons}" Text="{Binding Reason}" EditCommand="{Binding EditReasonListCommand}"
+                           IsEnabled="{Binding CanRefund}" ToolTip="Why the money is given back (printed on the slip): pick one, type another, or leave it empty" />
+
+            <TextBlock Text="{Binding RegistrationNote}" Margin="0,10,0,0" Foreground="{StaticResource DangerBrush}" TextWrapping="Wrap" />
+          </StackPanel>
+        </WrapPanel>
+      </ctl:CrudLayout.FormContent>
+    </ctl:CrudLayout>
+  </DataTemplate>
+
   <!-- ===================================================== Stool/Fecalysis -->
   <DataTemplate DataType="{x:Type vm:StoolFecalysisViewModel}">
     <ctl:CrudLayout FormMaxWidth="940">

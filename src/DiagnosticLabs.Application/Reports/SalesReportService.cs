@@ -43,13 +43,17 @@ public sealed record SalesReportData(
     string? Batch,
     SalesPaymentFilter Payment,
     IReadOnlyList<SalesReportColumn> Columns,
-    IReadOnlyList<SalesReportRow> Rows)
+    IReadOnlyList<SalesReportRow> Rows,
+    decimal RefundsTotal = 0m)
 {
     public decimal GrossTotal => Rows.Sum(r => r.AmountDue);
 
     public decimal DiscountTotal => Rows.Sum(r => r.DiscountTotal);
 
     public decimal NetTotal => GrossTotal - DiscountTotal;
+
+    /// <summary>The net total less the refunds given in the period (the refunds are a line of their own, counted on the day they were given).</summary>
+    public decimal NetAfterRefunds => NetTotal - RefundsTotal;
 }
 
 public interface ISalesReportService
@@ -114,6 +118,21 @@ public sealed class SalesReportService(IAppDbContext db, ICurrentUser currentUse
             .Select(g => new SalesReportColumn(g.Key, g.First().ServiceName, g.Count()))
             .ToList();
 
+        // The refunds given on the days of the report, on registrations that match its company, batch and payment (from any day, since a test is often
+        // refunded after the day it was sold).
+        var refunds = db.Refunds.AsNoTracking()
+            .Where(f => f.RefundDate >= LocalTime.DayBoundsUtc(request.From).From && f.RefundDate < LocalTime.DayBoundsUtc(request.To).To)
+            .Where(f => f.PatientRegistration.RegistrationCode != RegistrationBoardService.DefaultRegistrationCode);
+        if (request.CompanyId is { } refundCompanyId)
+            refunds = refunds.Where(f => f.PatientRegistration.CompanyId == refundCompanyId);
+        if (request.Payment == SalesPaymentFilter.ChargedToCompany)
+            refunds = refunds.Where(f => f.PatientRegistration.Payments.Any(p => p.Type == PaymentType.Charge));
+        else if (request.Payment == SalesPaymentFilter.DirectPayments)
+            refunds = refunds.Where(f => !f.PatientRegistration.Payments.Any(p => p.Type == PaymentType.Charge));
+        if (!string.IsNullOrEmpty(batch))
+            refunds = refunds.Where(f => f.PatientRegistration.BatchName == batch);
+        var refundsTotal = await refunds.SumAsync(f => (decimal?)f.RefundAmount, cancellationToken) ?? 0m;
+
         var companyName = request.CompanyId is { } id
             ? await db.Companies.AsNoTracking().Where(c => c.Id == id).Select(c => c.CompanyName).FirstOrDefaultAsync(cancellationToken)
             : null;
@@ -123,6 +142,6 @@ public sealed class SalesReportService(IAppDbContext db, ICurrentUser currentUse
             setup?.CompanyName ?? string.Empty, setup?.SubCompanyName, setup?.Address, setup?.ContactNumbers, setup?.Email, setup?.Logo);
 
         return Result<SalesReportData>.Success(new SalesReportData(
-            letterhead, request.From, request.To, companyName, string.IsNullOrEmpty(batch) ? null : batch, request.Payment, columns, rows));
+            letterhead, request.From, request.To, companyName, string.IsNullOrEmpty(batch) ? null : batch, request.Payment, columns, rows, refundsTotal));
     }
 }

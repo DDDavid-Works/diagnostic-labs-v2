@@ -144,6 +144,7 @@ public partial class App : System.Windows.Application
         builder.Services.AddTransient<PatientsViewModel>();
         builder.Services.AddTransient<RegistrationsViewModel>();
         builder.Services.AddTransient<PaymentsViewModel>();
+        builder.Services.AddTransient<RefundsViewModel>();
         builder.Services.AddTransient<StoolFecalysisViewModel>();
         builder.Services.AddTransient<UrinalysisViewModel>();
         builder.Services.AddTransient<HematologyViewModel>();
@@ -159,6 +160,7 @@ public partial class App : System.Windows.Application
         builder.Services.AddTransient<ClinicalChemistry2ViewModel>();
         builder.Services.AddTransient<HomeViewModel>();
         builder.Services.AddTransient<SalesReportViewModel>();
+        builder.Services.AddTransient<RefundsReportViewModel>();
         builder.Services.AddTransient<BatchPrintViewModel>();
         builder.Services.AddTransient<StatementOfAccountViewModel>();
         builder.Services.AddTransient<AnnualPhysicalExamViewModel>();

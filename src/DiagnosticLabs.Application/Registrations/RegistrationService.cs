@@ -127,7 +127,8 @@ public sealed class RegistrationService(IAppDbContext db, ICurrentUser currentUs
         q.Include(r => r.Patient).Include(r => r.Company);
 
     protected override IQueryable<PatientRegistration> ForEditing(IQueryable<PatientRegistration> q) =>
-        q.Include(r => r.Patient).Include(r => r.DiscountSteps).Include(r => r.Payments).Include(r => r.Services).ThenInclude(s => s.Service);
+        q.Include(r => r.Patient).Include(r => r.DiscountSteps).Include(r => r.Payments).Include(r => r.Services).ThenInclude(s => s.Service)
+            .Include(r => r.Services).ThenInclude(s => s.RefundLines);
 
     protected override IQueryable<PatientRegistration> Matches(IQueryable<PatientRegistration> q, string word) =>
         q.Where(r => r.RegistrationCode.Contains(word) || r.Patient.PatientName.Contains(word) || r.Patient.PatientCode.Contains(word));
@@ -172,7 +173,8 @@ public sealed class RegistrationService(IAppDbContext db, ICurrentUser currentUs
             r.PatientId, r.Patient.PatientCode, r.Patient.PatientName, r.Patient.DateOfBirth, r.Patient.Age, r.Patient.Sex,
             r.Patient.CivilStatus, r.Patient.Address, r.Patient.ContactNumbers, r.Patient.RowVersion, r.AmountDue,
             [.. r.Services.Where(s => !s.IsDeleted).OrderBy(s => s.Id)
-                .Select(s => new RegistrationServiceLine(s.Id, s.ServiceId, s.Price, s.Service?.ServiceName))],
+                .Select(s => new RegistrationServiceLine(
+                    s.Id, s.ServiceId, s.Price, s.RefundLines.Any(l => !l.IsDeleted) ? $"{s.Service?.ServiceName} (refunded)" : s.Service?.ServiceName))],
             r.RowVersion,
             PaymentStatusOf(r));
 
@@ -246,6 +248,19 @@ public sealed class RegistrationService(IAppDbContext db, ICurrentUser currentUs
             var patientId = await Db.PatientRegistrations.Where(r => r.Id == input.Id).Select(r => (long?)r.PatientId).FirstOrDefaultAsync(cancellationToken);
             if (patientId is { } existing && existing != input.PatientId)
                 errors.Add("A registration can not be moved to a different patient.");
+
+            // A refund was worked out from these tests and this price, so they stay as they are while it exists.
+            if (await Db.Refunds.AnyAsync(f => f.PatientRegistrationId == input.Id, cancellationToken))
+            {
+                var current = await Db.PatientRegistrationServices.Where(s => s.PatientRegistrationId == input.Id)
+                    .Select(s => new { s.ServiceId, s.Price }).ToListAsync(cancellationToken);
+                var amountDue = await Db.PatientRegistrations.Where(r => r.Id == input.Id).Select(r => r.AmountDue).FirstAsync(cancellationToken);
+                var same = amountDue == input.AmountDue
+                    && current.Count == input.Services.Count
+                    && current.All(c => input.Services.Any(s => s.ServiceId == c.ServiceId && s.Price == c.Price));
+                if (!same)
+                    errors.Add("This registration has a refund, so its tests and price can not be changed. Delete the refund first.");
+            }
         }
 
         if (input.Settle != RegistrationSettlement.None)

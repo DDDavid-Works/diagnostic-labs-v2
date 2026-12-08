@@ -132,6 +132,135 @@ namespace DiagnosticLabs.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("DiagnosticLabs.Domain.Billing.Refund", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<long?>("CreatedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<long?>("DeletedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<long>("PatientRegistrationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<decimal>("RefundAmount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTime>("RefundDate")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<long?>("UpdatedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PatientRegistrationId");
+
+                    b.HasIndex("RefundDate");
+
+                    b.ToTable("Refunds", t =>
+                        {
+                            t.HasCheckConstraint("CK_Refunds_Amount", "[RefundAmount] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("DiagnosticLabs.Domain.Billing.RefundLine", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<long?>("CreatedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<long?>("DeletedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<long>("PatientRegistrationServiceId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("RefundId")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2(3)")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<long?>("UpdatedByUserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PatientRegistrationServiceId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("RefundId");
+
+                    b.ToTable("RefundLines", t =>
+                        {
+                            t.HasCheckConstraint("CK_RefundLines_Amount", "[Amount] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("DiagnosticLabs.Domain.Billing.StatementOfAccount", b =>
                 {
                     b.Property<long>("Id")
@@ -3853,6 +3982,66 @@ namespace DiagnosticLabs.Infrastructure.Persistence.Migrations
                     b.Navigation("PatientRegistration");
                 });
 
+            modelBuilder.Entity("DiagnosticLabs.Domain.Billing.Refund", b =>
+                {
+                    b.HasOne("DiagnosticLabs.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DiagnosticLabs.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DiagnosticLabs.Domain.Registrations.PatientRegistration", "PatientRegistration")
+                        .WithMany("Refunds")
+                        .HasForeignKey("PatientRegistrationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DiagnosticLabs.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("PatientRegistration");
+                });
+
+            modelBuilder.Entity("DiagnosticLabs.Domain.Billing.RefundLine", b =>
+                {
+                    b.HasOne("DiagnosticLabs.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DiagnosticLabs.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("DeletedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("DiagnosticLabs.Domain.Registrations.PatientRegistrationService", "PatientRegistrationService")
+                        .WithMany("RefundLines")
+                        .HasForeignKey("PatientRegistrationServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DiagnosticLabs.Domain.Billing.Refund", "Refund")
+                        .WithMany("Lines")
+                        .HasForeignKey("RefundId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DiagnosticLabs.Domain.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("PatientRegistrationService");
+
+                    b.Navigation("Refund");
+                });
+
             modelBuilder.Entity("DiagnosticLabs.Domain.Billing.StatementOfAccount", b =>
                 {
                     b.HasOne("DiagnosticLabs.Domain.Patients.Company", "Company")
@@ -4655,6 +4844,11 @@ namespace DiagnosticLabs.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("DiagnosticLabs.Domain.Billing.Refund", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
             modelBuilder.Entity("DiagnosticLabs.Domain.Billing.StatementOfAccount", b =>
                 {
                     b.Navigation("Lines");
@@ -4701,7 +4895,14 @@ namespace DiagnosticLabs.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Payments");
 
+                    b.Navigation("Refunds");
+
                     b.Navigation("Services");
+                });
+
+            modelBuilder.Entity("DiagnosticLabs.Domain.Registrations.PatientRegistrationService", b =>
+                {
+                    b.Navigation("RefundLines");
                 });
 #pragma warning restore 612, 618
         }

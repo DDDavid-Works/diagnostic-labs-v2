@@ -31,6 +31,8 @@ public static class DependencyInjection
         services.AddScoped<IPatientService, PatientService>();
         services.AddScoped<IRegistrationService, RegistrationService>();
         services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<DiagnosticLabs.Application.Refunds.IRefundService, DiagnosticLabs.Application.Refunds.RefundService>();
+        services.AddScoped<DiagnosticLabs.Application.Reports.IRefundsReportService, DiagnosticLabs.Application.Reports.RefundsReportService>();
         services.AddScoped<ILabRegistrationLookup, LabRegistrationLookup>();
         services.AddScoped<IModuleDefaultsService, ModuleDefaultsService>();
         services.AddScoped<IStoolFecalysisService, StoolFecalysisService>();

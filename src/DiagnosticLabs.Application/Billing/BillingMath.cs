@@ -43,4 +43,32 @@ public static class BillingMath
     /// <summary>The total discount of a discount made of steps (see <see cref="ApplySteps"/>).</summary>
     public static decimal DiscountTotal(decimal price, IEnumerable<DiscountStep> steps) =>
         ApplySteps(price, steps).Sum(r => r.Cut);
+
+    /// <summary>
+    /// Splits <paramref name="total"/> over lines in proportion to their prices (rounded to cents; the last line takes what rounding leaves, so the
+    /// shares always add up to the total). Lines that are all free share it equally. This is what each test of a registration is worth after its
+    /// discount, which is what a refund of that test gives back at most.
+    /// </summary>
+    public static IReadOnlyList<decimal> Shares(decimal total, IReadOnlyList<decimal> prices)
+    {
+        if (prices.Count == 0)
+            return [];
+
+        total = Math.Max(total, 0m);
+        var weight = prices.Sum(p => Math.Max(p, 0m));
+        var shares = new decimal[prices.Count];
+        var given = 0m;
+        for (var i = 0; i < prices.Count - 1; i++)
+        {
+            shares[i] = Round(weight == 0m ? total / prices.Count : total * Math.Max(prices[i], 0m) / weight);
+            given += shares[i];
+        }
+
+        shares[^1] = Math.Max(total - given, 0m);
+        return shares;
+    }
+
+    /// <summary>The discount of a registration as it stands: its maintained discount's steps when it has them, otherwise its typed discount.</summary>
+    public static decimal DiscountOf(decimal price, IReadOnlyCollection<DiscountStep> steps, decimal? amount, decimal? percentage) =>
+        steps.Count > 0 ? DiscountTotal(price, steps) : DiscountTotal(price, amount, percentage);
 }

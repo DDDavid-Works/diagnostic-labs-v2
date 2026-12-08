@@ -35,6 +35,10 @@ public interface IAppDbContext
 
     DbSet<Payment> Payments { get; }
 
+    DbSet<Refund> Refunds { get; }
+
+    DbSet<RefundLine> RefundLines { get; }
+
     DbSet<StatementOfAccount> StatementsOfAccount { get; }
 
     DbSet<StatementOfAccountLine> StatementOfAccountLines { get; }

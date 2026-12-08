@@ -13,7 +13,7 @@ namespace DiagnosticLabs.Wpf.Printing;
 /// Lays the Sales Report out on landscape US Letter pages (1056 x 816 pixels): the letterhead and a yellow title bar, then a table with a row per
 /// registration and a column per service (a check mark where the registration has the service), then the Gross Amount, Discount and Net Amount of the
 /// registration as the last three columns. Under the table: the count of each service column, and (not under the money columns) the gross, discount
-/// and net totals.
+/// and net totals; when refunds were given on those days, two more lines take them off: LESS REFUNDS and NET AFTER REFUNDS.
 /// Long reports continue on further pages (the header row is repeated); a report with more services than fit across the page is printed in sets of
 /// columns, one after another, and the money columns and the totals come with the last set.
 /// Everything on the page comes from <see cref="SalesReportData"/>, which is worked out and tested in the Application layer.
@@ -28,8 +28,8 @@ public static class SalesReportDocumentBuilder
     private const double MoneyWidth = 76; // each of the Gross Amount, Discount and Net Amount columns
     private const int MoneyColumns = 3;
 
-    /// <summary>The gross, discount and net totals under the table: a gap and three lines.</summary>
-    private const double SummaryHeight = 12 + (3 * 19);
+    /// <summary>The gross, discount and net totals under the table: a gap and three lines, and two more when there are refunds.</summary>
+    private static double SummaryHeight(SalesReportData report) => 12 + ((report.RefundsTotal != 0m ? 5 : 3) * 19) + (report.RefundsTotal != 0m ? 4 : 0);
     private const double MinColumnWidth = 64;
     private const double HeaderHeight = 46;
     private const double RowHeight = 18;
@@ -89,7 +89,7 @@ public static class SalesReportDocumentBuilder
             var lastSet = set == sets - 1;
 
             // The count row, and in the last set the gross, discount and net totals under the table.
-            var totalsHeight = 8 + RowHeight + (lastSet ? SummaryHeight : 0);
+            var totalsHeight = 8 + RowHeight + (lastSet ? SummaryHeight(report) : 0);
 
             var row = 0;
             while (true)
@@ -206,6 +206,17 @@ public static class SalesReportDocumentBuilder
                 PageDrawing.PutRule(canvas, right - labelX, baseline + line + 5, labelX);
                 PageDrawing.PutText(canvas, "NET TOTAL:", right - labelX, baseline + (2 * line) + 2, 13, bold: true);
                 PageDrawing.PutText(canvas, Money(report.NetTotal), right - valueWidth, baseline + (2 * line) + 2, 13, bold: true, width: valueWidth, alignment: TextAlignment.Right);
+
+                // The refunds given on these days are a line of their own, then what is left of the sales after them.
+                if (report.RefundsTotal != 0m)
+                {
+                    var refundsBaseline = baseline + (3 * line) + 2;
+                    PageDrawing.PutText(canvas, "LESS REFUNDS:", right - labelX, refundsBaseline, 13, bold: true);
+                    PageDrawing.PutText(canvas, Money(report.RefundsTotal), right - valueWidth, refundsBaseline, 13, bold: false, width: valueWidth, alignment: TextAlignment.Right);
+                    PageDrawing.PutRule(canvas, right - labelX, refundsBaseline + 5, labelX);
+                    PageDrawing.PutText(canvas, "NET AFTER REFUNDS:", right - labelX, refundsBaseline + line + 4, 13, bold: true);
+                    PageDrawing.PutText(canvas, Money(report.NetAfterRefunds), right - valueWidth, refundsBaseline + line + 4, 13, bold: true, width: valueWidth, alignment: TextAlignment.Right);
+                }
             }
         }
 

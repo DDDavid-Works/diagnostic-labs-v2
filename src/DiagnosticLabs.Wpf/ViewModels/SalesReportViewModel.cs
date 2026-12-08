@@ -110,7 +110,7 @@ public partial class SalesReportViewModel(
         }
 
         var report = result.Value;
-        if (report.Rows.Count == 0)
+        if (report.Rows.Count == 0 && report.RefundsTotal == 0m)
         {
             ShowInfo("There are no sales in that period. Nothing to print.");
             return;

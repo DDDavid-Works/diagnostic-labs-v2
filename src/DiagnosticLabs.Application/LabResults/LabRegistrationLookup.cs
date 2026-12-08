@@ -87,12 +87,14 @@ public sealed class LabRegistrationLookup(IAppDbContext db, ICurrentUser current
 
         var r = await db.PatientRegistrations.AsNoTracking()
             .Include(x => x.Patient).Include(x => x.Company).Include(x => x.Services).ThenInclude(s => s.Service)
+            .Include(x => x.Services).ThenInclude(s => s.RefundLines)
             .FirstOrDefaultAsync(x => x.Id == registrationId, cancellationToken);
         if (r is null)
             return Result<ResultRegistration>.Failure(new Error("Registration.NotFound", "The registration no longer exists."));
 
         // A section belongs on this form when its service is on the registration and has no other form.
-        var lines = r.Services.Where(s => !s.IsDeleted).ToList();
+        // A refunded test is not done, so it has no result to enter.
+        var lines = r.Services.Where(s => !s.IsDeleted && !s.RefundLines.Any(l => !l.IsDeleted)).ToList();
         var serviceIds = lines.Select(s => s.ServiceId).ToList();
         var sectionLinks = await db.ServiceFormSections.AsNoTracking().Where(s => s.ModuleId == moduleId && serviceIds.Contains(s.ServiceId)).ToListAsync(cancellationToken);
         var withOwnForm = await db.Modules.AsNoTracking().Where(m => m.ServiceId != null && serviceIds.Contains(m.ServiceId.Value))
@@ -118,7 +120,7 @@ public sealed class LabRegistrationLookup(IAppDbContext db, ICurrentUser current
             r.Patient.Sex,
             r.Company?.CompanyName,
             r.BatchName,
-            [.. r.Services.Where(s => !s.IsDeleted).OrderBy(s => s.Id).Select(s => s.Service.ServiceName)],
+            [.. lines.OrderBy(s => s.Id).Select(s => s.Service.ServiceName)],
             r.Patient.DateOfBirth,
             r.Patient.CivilStatus,
             r.Patient.ContactNumbers,

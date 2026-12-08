@@ -1218,6 +1218,15 @@ BEGIN
     UPDATE ModuleDefaults SET Defaults = JSON_MODIFY(Defaults, '$."Pathologist"', N'FELICITO C. SARMIENTO, M.D., FPCR') WHERE ModuleId = 36 AND ISJSON(Defaults) = 1 AND JSON_VALUE(Defaults, '$."Pathologist"') IS NULL;
 END
 
+-- The Refunds screen and the Refunds Report (modules added after the legacy app; the Refunds migration)
+IF EXISTS (SELECT 1 FROM Modules WHERE Id = 4) AND NOT EXISTS (SELECT 1 FROM Modules WHERE Id = 37)
+    INSERT INTO Modules (Id, ModuleTypeId, ModuleName, HasView, HasCreate, HasEdit, HasDelete, HasSearch, HasPrint, HasShowList, HasSetDefaults, Icon, SortOrder, IsActive, ServiceId)
+    SELECT 37, ModuleTypeId, N'Refunds', HasView, HasCreate, HasEdit, HasDelete, HasSearch, 1, HasShowList, 0, Icon, SortOrder + 1, 1, NULL FROM Modules WHERE Id = 4;
+IF EXISTS (SELECT 1 FROM Modules WHERE Id = 24) AND NOT EXISTS (SELECT 1 FROM Modules WHERE Id = 38)
+    INSERT INTO Modules (Id, ModuleTypeId, ModuleName, HasView, HasCreate, HasEdit, HasDelete, HasSearch, HasPrint, HasShowList, HasSetDefaults, Icon, SortOrder, IsActive, ServiceId)
+    SELECT 38, src.ModuleTypeId, N'Refunds Report', src.HasView, src.HasCreate, src.HasEdit, src.HasDelete, src.HasSearch, src.HasPrint, src.HasShowList, src.HasSetDefaults, src.Icon,
+           (SELECT MAX(m.SortOrder) + 1 FROM Modules m WHERE m.ModuleTypeId = src.ModuleTypeId), 1, NULL FROM Modules src WHERE src.Id = 24;
+
 -- Administrators get full access to every module, including those the legacy build did not have
 INSERT INTO UserPermissions (UserId, ModuleId, AllowCreate, AllowEdit, AllowDelete, AllowPrint, CreatedAtUtc, UpdatedAtUtc)
 SELECT u.Id, m.Id, 1, 1, 1, 1, SYSUTCDATETIME(), SYSUTCDATETIME() FROM Users u CROSS JOIN Modules m

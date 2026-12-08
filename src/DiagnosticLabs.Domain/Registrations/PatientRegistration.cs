@@ -48,6 +48,8 @@ public class PatientRegistration : SoftDeletableEntity
     public ICollection<PatientRegistrationService> Services { get; set; } = [];
 
     public ICollection<Payment> Payments { get; set; } = [];
+
+    public ICollection<Refund> Refunds { get; set; } = [];
 }
 
 public class PatientRegistrationService : SoftDeletableEntity
@@ -61,6 +63,9 @@ public class PatientRegistrationService : SoftDeletableEntity
     public Service Service { get; set; } = null!;
 
     public decimal Price { get; set; }
+
+    /// <summary>The refund this test was given back on (at most one that is not deleted): a refunded test leaves Home and the result forms.</summary>
+    public ICollection<RefundLine> RefundLines { get; set; } = [];
 }
 
 /// <summary>

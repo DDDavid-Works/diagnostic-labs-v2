@@ -550,6 +550,17 @@ if (-not $chestXrayMatch.Success) { throw 'ChestXraySql not found in the ChestXr
 Emit '-- The Chest X-ray form (a form added after the legacy app): its module linked to the Chest X-ray service, its lists, the Radiologist list and the saved defaults (the ChestXray migration, on the imported rows)'
 foreach ($line in ($chestXrayMatch.Groups[1].Value -split '\r?\n')) { Emit ($line -replace '^ {12}', '') }
 Emit ''
+# The Refunds screen (37) and the Refunds Report (38): the Refunds migration's SQL, read from the migration itself.
+$refundsMigration = Get-ChildItem (Join-Path $root 'src\DiagnosticLabs.Infrastructure\Persistence\Migrations') -Filter '*_Refunds.cs' |
+    Where-Object { $_.Name -notlike '*.Designer.cs' } | Select-Object -First 1
+$refundsMatch = [regex]::Match((Get-Content $refundsMigration.FullName -Raw), '(?s)RefundsSql = """?
+(.*?)?
+\s*""";')
+if (-not $refundsMatch.Success) { throw 'RefundsSql not found in the Refunds migration.' }
+Emit '-- The Refunds screen and the Refunds Report (modules added after the legacy app; the Refunds migration)'
+foreach ($line in ($refundsMatch.Groups[1].Value -split '?
+')) { Emit ($line -replace '^ {12}', '') }
+Emit ''
 Emit '-- Administrators get full access to every module, including those the legacy build did not have'
 Emit 'INSERT INTO UserPermissions (UserId, ModuleId, AllowCreate, AllowEdit, AllowDelete, AllowPrint, CreatedAtUtc, UpdatedAtUtc)'
 Emit 'SELECT u.Id, m.Id, 1, 1, 1, 1, SYSUTCDATETIME(), SYSUTCDATETIME() FROM Users u CROSS JOIN Modules m'

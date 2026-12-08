@@ -168,7 +168,7 @@ public sealed class RegistrationBoardService(IAppDbContext db, ICurrentUser curr
                     continue;
 
                 var sid = serviceId;
-                var ids = db.PatientRegistrationServices.Where(s => s.ServiceId == sid).Select(s => s.PatientRegistrationId);
+                var ids = db.PatientRegistrationServices.Where(s => s.ServiceId == sid && !s.RefundLines.Any()).Select(s => s.PatientRegistrationId);
                 foreach (var made in done)
                 {
                     var registrationsWithIt = made;
@@ -200,7 +200,7 @@ public sealed class RegistrationBoardService(IAppDbContext db, ICurrentUser curr
                 r.DiscountTotal,
                 Paid = r.Payments.Where(p => p.Type == PaymentType.Payment).Sum(p => (decimal?)p.PaymentAmount) ?? 0m,
                 Charged = r.Payments.Any(p => p.Type == PaymentType.Charge),
-                Services = r.Services.OrderBy(s => s.Id).Select(s => new { s.Id, s.ServiceId, s.Service.ServiceName }).ToList(),
+                Services = r.Services.Where(s => !s.RefundLines.Any()).OrderBy(s => s.Id).Select(s => new { s.Id, s.ServiceId, s.Service.ServiceName }).ToList(),
             })
             .ToListAsync(cancellationToken);
 

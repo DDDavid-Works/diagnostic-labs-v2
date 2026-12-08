@@ -129,7 +129,7 @@ public sealed class BatchPrintService(IAppDbContext db, ICurrentUser currentUser
         var batch = request.Batch?.Trim();
         var registrations = db.PatientRegistrations.AsNoTracking()
             .Where(r => r.RegistrationCode != RegistrationBoardService.DefaultRegistrationCode && r.CompanyId == request.CompanyId
-                        && r.Services.Any(s => s.ServiceId == request.ServiceId));
+                        && r.Services.Any(s => s.ServiceId == request.ServiceId && !s.RefundLines.Any()));
         if (!string.IsNullOrEmpty(batch))
             registrations = registrations.Where(r => r.BatchName == batch);
 

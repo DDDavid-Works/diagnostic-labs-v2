@@ -3503,3 +3503,118 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261208061114_Refunds'
+)
+BEGIN
+    CREATE TABLE [Refunds] (
+        [Id] bigint NOT NULL IDENTITY,
+        [RefundDate] datetime2(3) NOT NULL,
+        [PatientRegistrationId] bigint NOT NULL,
+        [Reason] nvarchar(300) NOT NULL,
+        [RefundAmount] decimal(18,4) NOT NULL,
+        [CreatedAtUtc] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
+        [CreatedByUserId] bigint NULL,
+        [UpdatedAtUtc] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
+        [UpdatedByUserId] bigint NULL,
+        [RowVersion] rowversion NOT NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetime2(3) NULL,
+        [DeletedByUserId] bigint NULL,
+        CONSTRAINT [PK_Refunds] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_Refunds_Amount] CHECK ([RefundAmount] >= 0),
+        CONSTRAINT [FK_Refunds_PatientRegistrations_PatientRegistrationId] FOREIGN KEY ([PatientRegistrationId]) REFERENCES [PatientRegistrations] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Refunds_Users_CreatedByUserId] FOREIGN KEY ([CreatedByUserId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Refunds_Users_DeletedByUserId] FOREIGN KEY ([DeletedByUserId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_Refunds_Users_UpdatedByUserId] FOREIGN KEY ([UpdatedByUserId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261208061114_Refunds'
+)
+BEGIN
+    CREATE TABLE [RefundLines] (
+        [Id] bigint NOT NULL IDENTITY,
+        [RefundId] bigint NOT NULL,
+        [PatientRegistrationServiceId] bigint NOT NULL,
+        [Amount] decimal(18,4) NOT NULL,
+        [CreatedAtUtc] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
+        [CreatedByUserId] bigint NULL,
+        [UpdatedAtUtc] datetime2(3) NOT NULL DEFAULT (SYSUTCDATETIME()),
+        [UpdatedByUserId] bigint NULL,
+        [RowVersion] rowversion NOT NULL,
+        [IsDeleted] bit NOT NULL,
+        [DeletedAtUtc] datetime2(3) NULL,
+        [DeletedByUserId] bigint NULL,
+        CONSTRAINT [PK_RefundLines] PRIMARY KEY ([Id]),
+        CONSTRAINT [CK_RefundLines_Amount] CHECK ([Amount] >= 0),
+        CONSTRAINT [FK_RefundLines_PatientRegistrationServices_PatientRegistrationServiceId] FOREIGN KEY ([PatientRegistrationServiceId]) REFERENCES [PatientRegistrationServices] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_RefundLines_Refunds_RefundId] FOREIGN KEY ([RefundId]) REFERENCES [Refunds] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_RefundLines_Users_CreatedByUserId] FOREIGN KEY ([CreatedByUserId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_RefundLines_Users_DeletedByUserId] FOREIGN KEY ([DeletedByUserId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION,
+        CONSTRAINT [FK_RefundLines_Users_UpdatedByUserId] FOREIGN KEY ([UpdatedByUserId]) REFERENCES [Users] ([Id]) ON DELETE NO ACTION
+    );
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261208061114_Refunds'
+)
+BEGIN
+    EXEC(N'CREATE UNIQUE INDEX [IX_RefundLines_PatientRegistrationServiceId] ON [RefundLines] ([PatientRegistrationServiceId]) WHERE [IsDeleted] = 0');
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261208061114_Refunds'
+)
+BEGIN
+    CREATE INDEX [IX_RefundLines_RefundId] ON [RefundLines] ([RefundId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261208061114_Refunds'
+)
+BEGIN
+    CREATE INDEX [IX_Refunds_PatientRegistrationId] ON [Refunds] ([PatientRegistrationId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261208061114_Refunds'
+)
+BEGIN
+    CREATE INDEX [IX_Refunds_RefundDate] ON [Refunds] ([RefundDate]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261208061114_Refunds'
+)
+BEGIN
+    IF EXISTS (SELECT 1 FROM Modules WHERE Id = 4) AND NOT EXISTS (SELECT 1 FROM Modules WHERE Id = 37)
+        INSERT INTO Modules (Id, ModuleTypeId, ModuleName, HasView, HasCreate, HasEdit, HasDelete, HasSearch, HasPrint, HasShowList, HasSetDefaults, Icon, SortOrder, IsActive, ServiceId)
+        SELECT 37, ModuleTypeId, N'Refunds', HasView, HasCreate, HasEdit, HasDelete, HasSearch, 1, HasShowList, 0, Icon, SortOrder + 1, 1, NULL FROM Modules WHERE Id = 4;
+    IF EXISTS (SELECT 1 FROM Modules WHERE Id = 24) AND NOT EXISTS (SELECT 1 FROM Modules WHERE Id = 38)
+        INSERT INTO Modules (Id, ModuleTypeId, ModuleName, HasView, HasCreate, HasEdit, HasDelete, HasSearch, HasPrint, HasShowList, HasSetDefaults, Icon, SortOrder, IsActive, ServiceId)
+        SELECT 38, src.ModuleTypeId, N'Refunds Report', src.HasView, src.HasCreate, src.HasEdit, src.HasDelete, src.HasSearch, src.HasPrint, src.HasShowList, src.HasSetDefaults, src.Icon,
+               (SELECT MAX(m.SortOrder) + 1 FROM Modules m WHERE m.ModuleTypeId = src.ModuleTypeId), 1, NULL FROM Modules src WHERE src.Id = 24;
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261208061114_Refunds'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261208061114_Refunds', N'10.0.12');
+END;
+
+COMMIT;
+GO
+

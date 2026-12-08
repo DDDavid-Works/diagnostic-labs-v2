@@ -112,6 +112,13 @@ public sealed class PaymentService(IAppDbContext db, ICurrentUser currentUser, I
 
     protected override void Remove(Payment entity) => Set.Remove(entity);
 
+    private const string RefundedMessage = "This registration has a refund, so its payments and discount can not be changed. Delete the refund first.";
+
+    protected override async Task<Error?> CheckCanDeleteAsync(Payment entity, CancellationToken cancellationToken) =>
+        await Db.Refunds.AnyAsync(f => f.PatientRegistrationId == entity.PatientRegistrationId, cancellationToken)
+            ? new Error("Payment.Refunded", RefundedMessage)
+            : null;
+
     protected override IQueryable<Payment> Filter(IQueryable<Payment> q, CrudSearch search)
     {
         if (search is not PaymentSearch filters)
@@ -179,6 +186,13 @@ public sealed class PaymentService(IAppDbContext db, ICurrentUser currentUser, I
             var registrationId = await Db.Payments.Where(p => p.Id == input.Id).Select(p => (long?)p.PatientRegistrationId).FirstOrDefaultAsync(cancellationToken);
             if (registrationId is { } existing && existing != input.RegistrationId)
                 errors.Add("A payment can not be moved to a different registration.");
+        }
+
+        // A refund gave back part of what was paid, worked out from these payments and this discount.
+        if (await Db.Refunds.AnyAsync(f => f.PatientRegistrationId == input.RegistrationId, cancellationToken))
+        {
+            errors.Add(RefundedMessage);
+            return errors;
         }
 
         // A maintained discount gives all its details, one after another. A registration that already has this discount keeps the
