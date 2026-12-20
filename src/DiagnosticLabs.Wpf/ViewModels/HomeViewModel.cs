@@ -5,7 +5,9 @@ using DiagnosticLabs.Application.Abstractions;
 using DiagnosticLabs.Application.Board;
 using DiagnosticLabs.Application.Common;
 using DiagnosticLabs.Application.Lookups;
+using DiagnosticLabs.Application.Registrations;
 using DiagnosticLabs.Domain.Catalog;
+using DiagnosticLabs.Wpf.Printing;
 using DiagnosticLabs.Wpf.Services;
 using Microsoft.Extensions.Logging;
 
@@ -55,7 +57,7 @@ public sealed class HomeChip(BoardService service, long registrationId, bool can
 }
 
 /// <summary>One registration on the home screen.</summary>
-public sealed class HomeRow(BoardItem item, IReadOnlyList<HomeChip> chips, bool canPay)
+public sealed class HomeRow(BoardItem item, IReadOnlyList<HomeChip> chips, bool canPay, bool canPrint = false)
 {
     public long RegistrationId { get; } = item.RegistrationId;
 
@@ -80,6 +82,9 @@ public sealed class HomeRow(BoardItem item, IReadOnlyList<HomeChip> chips, bool 
 
     public bool CanPay { get; } = canPay && item.Payment.State != PaymentState.Charged;
 
+    /// <summary>The registration slip (a receipt of the patient and the services), for people who may print on Patient Registration.</summary>
+    public bool CanPrint { get; } = canPrint;
+
     public PaymentState PaymentState { get; } = item.Payment.State;
 
     public string PaymentText { get; } = item.Payment.State switch
@@ -100,6 +105,7 @@ public partial class HomeViewModel(
     ICurrentUser user,
     INavigationService navigation,
     IDialogService dialogs,
+    IReportPreviewDialog preview,
     ILogger<HomeViewModel> logger) : ViewModelBase(logger)
 {
     private static readonly LookupOption AnyCompany = new(0, "(all companies)");
@@ -340,6 +346,24 @@ public partial class HomeViewModel(
             navigation.OpenPayment(row.RegistrationId);
     }
 
+    /// <summary>Prints the registration slip (the same receipt as on Patient Registration).</summary>
+    [RelayCommand]
+    private Task PrintSlipAsync(HomeRow? row) => RunAsync(async () =>
+    {
+        if (row is not { CanPrint: true })
+            return;
+
+        var id = row.RegistrationId;
+        var result = await runner.RunAsync<IRegistrationService, Result<RegistrationSlipData>>(s => s.GetSlipAsync(id));
+        if (result.IsFailure)
+        {
+            ShowError(result.Error.Message);
+            return;
+        }
+
+        preview.Show(RegistrationSlipDocumentBuilder.Build(result.Value), "Registration Slip", $"Registration {result.Value.RegistrationCode} {result.Value.PatientName}");
+    });
+
     private async Task LoadPageAsync()
     {
         var search = new BoardSearch(
@@ -370,6 +394,7 @@ public partial class HomeViewModel(
         ClearMessage();
         Rows.Clear();
         var canPay = user.Can(ModuleIds.Payments, ModuleAction.Create) || user.Can(ModuleIds.Payments, ModuleAction.Edit);
+        var canPrint = user.Can(ModuleIds.PatientRegistrations, ModuleAction.Print);
         foreach (var item in paged.Items)
         {
             var chips = item.Services.Select(s =>
@@ -378,7 +403,7 @@ public partial class HomeViewModel(
                 var choices = (s.Choices ?? []).Where(c => c.ResultId is not null ? user.CanAccess(c.ModuleId) : CanStart(c.ModuleId, c.SheetId)).ToList();
                 return new HomeChip(s, item.RegistrationId, s.NeedsChoice ? choices.Count > 0 : CanUse(s), choices);
             }).ToList();
-            Rows.Add(new HomeRow(item, chips, canPay));
+            Rows.Add(new HomeRow(item, chips, canPay, canPrint));
         }
 
         TotalCount = paged.TotalCount;

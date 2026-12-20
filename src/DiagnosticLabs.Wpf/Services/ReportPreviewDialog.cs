@@ -108,8 +108,29 @@ public sealed class ReportPreviewDialog : IReportPreviewDialog
             };
             window.CommandBindings.Add(print);
         }
+        else if (RegistrationSlipDocumentBuilder.IsReceipt(document))
+        {
+            // A receipt (the registration slip): the paper is the slip's own size, 80 mm wide and as long as the slip, for a receipt printer.
+            var print = new CommandBinding(ApplicationCommands.Print);
+            print.PreviewExecuted += (_, e) =>
+            {
+                e.Handled = true;
+                PrintReceipt(document, title);
+            };
+            window.CommandBindings.Add(print);
+        }
 
         window.ShowDialog();
+    }
+
+    private static void PrintReceipt(FixedDocument document, string title)
+    {
+        var size = document.DocumentPaginator.PageSize;
+        var dialog = new PrintDialog();
+        dialog.PrintTicket.PageMediaSize = new PageMediaSize(size.Width, size.Height);
+        dialog.PrintTicket.PageOrientation = PageOrientation.Portrait;
+        if (dialog.ShowDialog() == true)
+            dialog.PrintDocument(document.DocumentPaginator, title);
     }
 
     private static void PrintHalfLetter(FixedDocument document, string title)

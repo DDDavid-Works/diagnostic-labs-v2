@@ -1,6 +1,7 @@
 using DiagnosticLabs.Application.Abstractions;
 using DiagnosticLabs.Application.Registrations;
 using DiagnosticLabs.Wpf.ViewModels;
+using System.IO;
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -73,6 +74,14 @@ internal static partial class Program
         var firstCode = vm.RegistrationCode;
         var firstId = vm.Id;
         Snapshot("reg-4-saved.png");
+
+        // The registration slip, a receipt 80 mm wide.
+        Check("the slip can be printed once saved", vm.CanPrintSlip && vm.PrintSlipCommand.CanExecute(null), "");
+        CapturePreview.OutputFolder = _out;
+        CapturePreview.Clear();
+        Act(() => vm.PrintSlipCommand.Execute(null), 3000);
+        Check("the slip is one receipt 80 mm wide", CapturePreview.LastDocument is { Pages.Count: 1 } slipDoc && Math.Abs(slipDoc.DocumentPaginator.PageSize.Width - 302.4) < 0.5, vm.Message);
+        File.Copy(Directory.GetFiles(_out, $"Registration {firstCode}*-page1.png").Single(), Path.Combine(_out, "print-reg-slip.png"), true);
 
         // second registration for the same, now existing, patient via Save & New
         var existing = vm.PatientName;
@@ -149,6 +158,12 @@ internal static partial class Program
             string.Join("; ", rows.Select(r => $"{r.Key}: {r.Value}")));
         Check("Home hides Pay on the charged registration only", home.Rows.Single(r => r.PatientName == "Harness Packaged") is { ShowPay: false, CanPay: false } && home.Rows.Single(r => r.PatientName == "Harness Paidnow").ShowPay, "");
         Snapshot("reg-5e-home.png");
+        Check("every Home row offers Print, charged ones too", home.Rows.All(r => r.CanPrint), "");
+        CapturePreview.Clear();
+        var printed = home.Rows.Single(r => r.PatientName == "Harness Packaged");
+        Act(() => home.PrintSlipCommand.Execute(printed), 3000);
+        Check("Print on Home prints the registration slip", CapturePreview.LastDocument is { Pages.Count: 1 } homeSlip && Math.Abs(homeSlip.DocumentPaginator.PageSize.Width - 302.4) < 0.5, home.Message);
+        File.Copy(Directory.GetFiles(_out, "Registration *Harness Packaged-page1.png").Single(), Path.Combine(_out, "print-reg-slip-home.png"), true);
         Open<RegistrationsViewModel>(ModuleIds.PatientRegistrations);
         vm = (RegistrationsViewModel)_mainVm.CurrentPage;
         Pump(1500);

@@ -106,6 +106,9 @@
           <Button icn:ButtonIcon.Data="{StaticResource Icon.Pay}" Content="Pay now" Margin="8,0,0,0" Command="{Binding PayNowCommand}"
                   Visibility="{Binding CanPayNow, Converter={StaticResource BoolToVis}}"
                   ToolTip="Open Payments with this registration ready to pay" />
+          <Button icn:ButtonIcon.Data="{StaticResource Icon.Print}" Content="Print slip" Margin="8,0,0,0" Command="{Binding PrintSlipCommand}"
+                  Visibility="{Binding CanPrintSlip, Converter={StaticResource BoolToVis}}"
+                  ToolTip="Print the registration slip: the patient's details and the services (save the registration first)" />
         </StackPanel>
       </ctl:CrudLayout.FooterContent>
 

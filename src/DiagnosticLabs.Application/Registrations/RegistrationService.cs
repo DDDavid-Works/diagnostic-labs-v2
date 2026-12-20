@@ -2,6 +2,7 @@ using DiagnosticLabs.Application.Abstractions;
 using DiagnosticLabs.Application.Billing;
 using DiagnosticLabs.Application.Codes;
 using DiagnosticLabs.Application.Common;
+using DiagnosticLabs.Application.LabResults;
 using DiagnosticLabs.Application.Patients;
 using DiagnosticLabs.Application.Payments;
 using DiagnosticLabs.Domain.Billing;
@@ -109,7 +110,29 @@ public interface IRegistrationService : ICrudService<RegistrationListItem, Regis
     Task<Result<IReadOnlyList<PatientSuggestion>>> SuggestPatientsAsync(string text, CancellationToken cancellationToken = default);
 
     Task<Result<PatientDetails>> GetPatientAsync(long patientId, CancellationToken cancellationToken = default);
+
+    /// <summary>A saved registration as its slip prints it.</summary>
+    Task<Result<RegistrationSlipData>> GetSlipAsync(long registrationId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>A service on the registration slip, at the price charged for it.</summary>
+public sealed record RegistrationSlipLine(string ServiceName, decimal Price);
+
+/// <summary>The registration slip (a receipt): the basic details of the registration and the patient, and the services.</summary>
+public sealed record RegistrationSlipData(
+    ReportLetterhead Letterhead,
+    string RegistrationCode,
+    DateOnly Date,
+    string PatientCode,
+    string PatientName,
+    string? Age,
+    string? Sex,
+    string? CompanyName,
+    string? BatchName,
+    string? PackageName,
+    IReadOnlyList<RegistrationSlipLine> Lines,
+    decimal AmountDue,
+    string? RegisteredBy);
 
 public sealed class RegistrationService(IAppDbContext db, ICurrentUser currentUser, ICodeGenerator codes, IClock clock)
     : CrudService<PatientRegistration, RegistrationListItem, RegistrationDetails, RegistrationInput>(
@@ -441,6 +464,49 @@ public sealed class RegistrationService(IAppDbContext db, ICurrentUser currentUs
             ? Result<PatientDetails>.Failure(Errors.NotFound("Patient"))
             : Result<PatientDetails>.Success(new PatientDetails(
                 p.Id, p.PatientCode, p.PatientName, p.DateOfBirth, p.Age, p.Sex, p.CivilStatus, p.Address, p.ContactNumbers, p.RowVersion));
+    }
+
+    public async Task<Result<RegistrationSlipData>> GetSlipAsync(long registrationId, CancellationToken cancellationToken = default)
+    {
+        if (!CurrentUser.Can(ModuleIds.PatientRegistrations, ModuleAction.Print))
+            return Result<RegistrationSlipData>.Failure(Errors.Forbidden);
+
+        var r = await Db.PatientRegistrations.AsNoTracking()
+            .Include(x => x.Patient).Include(x => x.Company).Include(x => x.Package)
+            .Include(x => x.Services).ThenInclude(s => s.Service)
+            .Include(x => x.Services).ThenInclude(s => s.RefundLines)
+            .FirstOrDefaultAsync(x => x.Id == registrationId, cancellationToken);
+        if (r is null)
+            return Result<RegistrationSlipData>.Failure(Errors.NotFound("Registration"));
+
+        var by = r.CreatedByUserId is { } userId
+            ? await Db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => u.FullName).FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+        // The age on the registration day when the birth date is known, otherwise the age as typed.
+        var date = LocalDate(r.InputDate);
+        var age = r.Patient.DateOfBirth is { } born ? AgeCalculator.Describe(born, date) : r.Patient.Age;
+
+        var lines = r.Services.Where(s => !s.IsDeleted).OrderBy(s => s.Id)
+            .Select(s => new RegistrationSlipLine(
+                (s.Service?.ServiceName ?? $"Service {s.ServiceId}") + (s.RefundLines.Any(l => !l.IsDeleted) ? " (refunded)" : string.Empty),
+                s.Price))
+            .ToList();
+
+        return Result<RegistrationSlipData>.Success(new RegistrationSlipData(
+            await Refunds.RefundService.LetterheadAsync(Db, cancellationToken),
+            r.RegistrationCode,
+            date,
+            r.Patient.PatientCode,
+            r.Patient.PatientName,
+            age,
+            r.Patient.Sex,
+            r.Company?.CompanyName,
+            string.IsNullOrWhiteSpace(r.BatchName) ? null : r.BatchName,
+            r.Package?.PackageName,
+            lines,
+            r.AmountDue,
+            by));
     }
 
     // Dates are chosen as local calendar days but stored as UTC instants.

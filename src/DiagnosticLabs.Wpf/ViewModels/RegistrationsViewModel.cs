@@ -9,6 +9,7 @@ using DiagnosticLabs.Application.Lookups;
 using DiagnosticLabs.Application.Patients;
 using DiagnosticLabs.Application.Registrations;
 using DiagnosticLabs.Domain.Patients;
+using DiagnosticLabs.Wpf.Printing;
 using DiagnosticLabs.Wpf.Services;
 using Microsoft.Extensions.Logging;
 
@@ -37,6 +38,7 @@ public partial class RegistrationsViewModel(
     IServicePickerDialog servicePicker,
     IEntryBuilderDialog entryBuilder,
     INavigationService navigation,
+    IReportPreviewDialog preview,
     ILogger<RegistrationsViewModel> logger)
     : CrudViewModel<IRegistrationService, RegistrationListItem, RegistrationDetails, RegistrationInput>(
         runner, dialogs, user, ModuleIds.PatientRegistrations, "Patient Registration", "Registration", hasActiveFlag: false, logger)
@@ -49,6 +51,7 @@ public partial class RegistrationsViewModel(
     private static readonly PackageOption NoPackage = new(0, "(none)", 0);
 
     private readonly ILogger _log = logger;
+    private readonly IDialogService _dialogs = dialogs;
 
     // While true, field changes come from loading or resetting the form and must not trigger lookups.
     private bool _loading;
@@ -236,11 +239,16 @@ public partial class RegistrationsViewModel(
         }
     }
 
+    /// <summary>The registration slip prints a saved registration, for people who may print on this screen.</summary>
+    public bool CanPrintSlip => !IsNew && CurrentUser.Can(ModuleIds.PatientRegistrations, ModuleAction.Print);
+
     protected override void OnRecordChanged()
     {
         OnPropertyChanged(nameof(CanChangePatient));
         OnPropertyChanged(nameof(CanPayNow));
         OnPropertyChanged(nameof(ShowSettleChoice));
+        OnPropertyChanged(nameof(CanPrintSlip));
+        PrintSlipCommand.NotifyCanExecuteChanged();
     }
 
     // ------------------------------------------------------------------ reactions
@@ -724,6 +732,24 @@ public partial class RegistrationsViewModel(
         if (!IsNew)
             navigation.OpenPayment(Id);
     }
+
+    /// <summary>Prints the slip of the saved registration: the basic details and the services.</summary>
+    [RelayCommand(CanExecute = nameof(CanPrintSlip))]
+    private Task PrintSlipAsync() => RunAsync(async () =>
+    {
+        if (IsDirty && !_dialogs.Confirm("This registration has changes that are not saved. Print it as it was saved?", "Print registration slip"))
+            return;
+
+        var id = Id;
+        var result = await Call<IRegistrationService, Result<RegistrationSlipData>>(s => s.GetSlipAsync(id));
+        if (result.IsFailure)
+        {
+            ShowError(result.Error.Message);
+            return;
+        }
+
+        preview.Show(RegistrationSlipDocumentBuilder.Build(result.Value), "Registration Slip", $"Registration {result.Value.RegistrationCode} {result.Value.PatientName}");
+    });
 
     /// <summary>Saves, then shows an empty form ready for the next patient.</summary>
     [RelayCommand]

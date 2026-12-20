@@ -541,6 +541,35 @@ public class RegistrationServiceTests
         Assert.Equal(2, page.Items.Count);
     }
 
+    // ---------------------------------------------------------------- slip
+
+    [Fact]
+    public async Task The_slip_has_the_patient_the_services_and_who_registered_them()
+    {
+        await using var db = _env.CreateDb();
+        db.Users.Add(TestEnvironment.NewUser("counter", "x"));
+        await db.SaveChangesAsync();
+        var counter = db.Users.Single();
+        _env.Session.SignIn(new AuthenticatedUser(counter.Id, "counter", "Test User", true, false, []));
+        var seed = await SeedAsync(db);
+        var created = (await CreateService(db).SaveAsync(NewInput(seed) with { CompanyId = seed.CompanyId, BatchName = "Batch 1" })).Value;
+
+        var slip = (await CreateService(db).GetSlipAsync(created.Id)).Value;
+
+        Assert.Equal(created.RegistrationCode, slip.RegistrationCode);
+        Assert.Equal(Today, slip.Date);
+        Assert.Equal("Jane Roe", slip.PatientName);
+        Assert.Equal(created.PatientCode, slip.PatientCode);
+        Assert.Equal(AgeCalculator.Describe(new DateOnly(1990, 5, 17), Today), slip.Age);
+        Assert.Equal("Female", slip.Sex);
+        Assert.Equal("ACME", slip.CompanyName);
+        Assert.Equal("Batch 1", slip.BatchName);
+        Assert.Equal([new RegistrationSlipLine("CBC", 250m), new RegistrationSlipLine("Urinalysis", 100m)], slip.Lines);
+        Assert.Equal(350m, slip.AmountDue);
+        Assert.Equal("Test User", slip.RegisteredBy);
+        Assert.Equal("Bayside", slip.Letterhead.CompanyName);
+    }
+
     // ---------------------------------------------------------------- permissions
 
     [Fact]
@@ -558,6 +587,7 @@ public class RegistrationServiceTests
         Assert.Equal("Auth.Forbidden", (await service.SaveAsync(NewInput(seed, "X"))).Error.Code);
         Assert.Equal("Auth.Forbidden", (await service.SaveAsync(NewInput(seed) with { Id = created.Id, PatientId = created.PatientId })).Error.Code);
         Assert.Equal("Auth.Forbidden", (await service.DeleteAsync(created.Id)).Error.Code);
+        Assert.Equal("Auth.Forbidden", (await service.GetSlipAsync(created.Id)).Error.Code);
         _env.Session.SignIn(new AuthenticatedUser(8, "nobody", "Nobody", false, false, []));
         Assert.Equal("Auth.Forbidden", (await service.SearchAsync(new CrudSearch(null))).Error.Code);
         Assert.Equal("Auth.Forbidden", (await service.PreviewAsync(Today)).Error.Code);
