@@ -138,7 +138,7 @@ internal static partial class Program
         sales.DateTo = DateTime.Today;
         CapturePreview.Clear();
         Act(() => sales.PrintCommand.Execute(null), 3000);
-        Check("the Sales Report prints with the refunds line (ten tests: two sets of columns)", CapturePreview.LastDocument is { Pages.Count: 2 }, sales.Message);
+        Check("the Sales Report prints with the refunds line (ten tests on one page, the names standing up)", CapturePreview.LastDocument is { Pages.Count: 1 }, sales.Message);
 
         var report = Open<RefundsReportViewModel>(ModuleIds.RefundsReport);
         Pump(800);

@@ -12,7 +12,7 @@ namespace DiagnosticLabs.Wpf.Printing;
 /// <summary>
 /// Lays the Sales Report out on landscape US Letter pages (1056 x 816 pixels): the letterhead and a yellow title bar, then a table with a row per
 /// registration and a column per service (a check mark where the registration has the service), then the Gross Amount, Discount and Net Amount of the
-/// registration as the last three columns. Under the table: the count of each service column, and (not under the money columns) the gross, discount
+/// registration as the last three columns. The service names stand up (turned 90 degrees) so about twenty services fit across one page. Under the table: the count of each service column, and (not under the money columns) the gross, discount
 /// and net totals; when refunds were given on those days, two more lines take them off: LESS REFUNDS and NET AFTER REFUNDS.
 /// Long reports continue on further pages (the header row is repeated); a report with more services than fit across the page is printed in sets of
 /// columns, one after another, and the money columns and the totals come with the last set.
@@ -30,12 +30,14 @@ public static class SalesReportDocumentBuilder
 
     /// <summary>The gross, discount and net totals under the table: a gap and three lines, and two more when there are refunds.</summary>
     private static double SummaryHeight(SalesReportData report) => 12 + ((report.RefundsTotal != 0m ? 5 : 3) * 19) + (report.RefundsTotal != 0m ? 4 : 0);
-    private const double MinColumnWidth = 64;
-    private const double HeaderHeight = 46;
+    // The service names stand up (turned 90 degrees, read from the bottom), so a service column only needs room for its check mark and count.
+    private const double MinColumnWidth = 28;
+    private const double HeaderHeight = 96;
+    private const double MaxColumnWidth = 60;
     private const double RowHeight = 18;
     private const double Size = 11.5;
     private const double HeaderSize = 9.5;
-    private const double Bottom = PageHeight - 46;
+    private const double Bottom = PageHeight - 36;
 
     private static readonly Brush Faint = new SolidColorBrush(Color.FromRgb(200, 200, 200));
 
@@ -133,7 +135,9 @@ public static class SalesReportDocumentBuilder
         var moneyWidth = page.LastSet ? MoneyColumns * MoneyWidth : 0;
         var moneyLeft = right - moneyWidth;
         var columns = report.Columns.Skip(page.FirstColumn).Take(page.ColumnCount).ToList();
-        var columnWidth = columns.Count == 0 ? 0 : (moneyLeft - left - NameWidth) / columns.Count;
+        // The service columns share the room up to MaxColumnWidth each; the patients column takes what is left.
+        var columnWidth = columns.Count == 0 ? 0 : Math.Min(MaxColumnWidth, (moneyLeft - left - NameWidth) / columns.Count);
+        var nameWidth = moneyLeft - left - (columns.Count * columnWidth);
         var rows = report.Rows.Skip(page.FirstRow).Take(page.RowCount).ToList();
 
         var bodyTop = top + HeaderHeight;
@@ -143,13 +147,13 @@ public static class SalesReportDocumentBuilder
 
         PageDrawing.PutRect(canvas, left, top, right - left, tableBottom - top, null, Brushes.Black, 1.33);
         PageDrawing.PutRule(canvas, left, bodyTop, right - left);
-        PageDrawing.PutVerticalRule(canvas, left + NameWidth, top, tableBottom - top);
+        PageDrawing.PutVerticalRule(canvas, left + nameWidth, top, tableBottom - top);
         for (var c = 1; c < columns.Count; c++)
-            PageDrawing.PutVerticalRule(canvas, left + NameWidth + (c * columnWidth), top, tableBottom - top, 0.75);
+            PageDrawing.PutVerticalRule(canvas, left + nameWidth + (c * columnWidth), top, tableBottom - top, 0.75);
 
-        PageDrawing.PutText(canvas, "PATIENTS", left, top + 27, Size, bold: true, width: NameWidth, alignment: TextAlignment.Center);
+        PageDrawing.PutText(canvas, "PATIENTS", left, top + (HeaderHeight / 2) + 4, Size, bold: true, width: nameWidth, alignment: TextAlignment.Center);
         for (var c = 0; c < columns.Count; c++)
-            PutHeader(canvas, columns[c].Name, left + NameWidth + (c * columnWidth), top, columnWidth);
+            PutStandingHeader(canvas, columns[c].Name, left + nameWidth + ((c + 0.5) * columnWidth), top, columnWidth);
 
         if (page.LastSet)
         {
@@ -168,11 +172,11 @@ public static class SalesReportDocumentBuilder
             if (r > 0)
                 PageDrawing.PutRect(canvas, left + 1, bodyTop + (r * RowHeight), right - left - 2, 0.5, Faint, null, 0);
 
-            PageDrawing.PutFit(canvas, rows[r].PatientName.ToUpperInvariant(), left + 6, baseline, NameWidth - 12, Size);
+            PageDrawing.PutFit(canvas, rows[r].PatientName.ToUpperInvariant(), left + 6, baseline, nameWidth - 12, Size);
             for (var c = 0; c < columns.Count; c++)
             {
                 if (rows[r].ServiceIds.Contains(columns[c].ServiceId))
-                    PutCheck(canvas, left + NameWidth + ((c + 0.5) * columnWidth), bodyTop + (r * RowHeight));
+                    PutCheck(canvas, left + nameWidth + ((c + 0.5) * columnWidth), bodyTop + (r * RowHeight));
             }
 
             if (page.LastSet)
@@ -190,8 +194,8 @@ public static class SalesReportDocumentBuilder
             PageDrawing.PutText(canvas, "TOTAL COUNT:", left + 6, countBaseline, Size, bold: true);
             for (var c = 0; c < columns.Count; c++)
             {
-                var x = left + NameWidth + (c * columnWidth);
-                PageDrawing.PutText(canvas, columns[c].Count.ToString("N0", CultureInfo.InvariantCulture), x, countBaseline, Size, bold: true, width: columnWidth - 6, alignment: TextAlignment.Right);
+                var x = left + nameWidth + (c * columnWidth);
+                PageDrawing.PutFit(canvas, columns[c].Count.ToString("N0", CultureInfo.InvariantCulture), x + 2, countBaseline, columnWidth - 4, Size, bold: true, center: true);
             }
 
             if (page.LastSet)
@@ -230,6 +234,44 @@ public static class SalesReportDocumentBuilder
         block.TextAlignment = TextAlignment.Center;
         Canvas.SetLeft(block, x + 3);
         Canvas.SetTop(block, top + ((HeaderHeight - Math.Min(block.DesiredSize.Height, HeaderHeight - 4)) / 2));
+        canvas.Children.Add(block);
+    }
+
+    /// <summary>
+    /// A service heading standing up in its column: turned 90 degrees so it reads from the bottom, starting just above the header row's foot,
+    /// centred across the column. A long name wraps to a second line when the column has room for it, is set smaller, and is cut off at a whole line after that.
+    /// </summary>
+    private static void PutStandingHeader(Canvas canvas, string text, double centerX, double top, double columnWidth)
+    {
+        var length = HeaderHeight - 10;
+
+        // A name that needs more lines than the column holds is set smaller first (down to 8 px), and only then cut off.
+        TextBlock block;
+        double lineHeight;
+        int lines;
+        var size = HeaderSize;
+        while (true)
+        {
+            block = PageDrawing.Text(text, size, bold: true, width: length);
+            lineHeight = PageDrawing.LineHeight(block);
+            lines = Math.Max(1, Math.Min(2, (int)Math.Floor((columnWidth - 4) / lineHeight)));
+            if (block.DesiredSize.Height <= (lines * lineHeight) + 0.5 || size <= 8)
+                break;
+            size -= 0.5;
+        }
+
+        if (block.DesiredSize.Height > (lines * lineHeight) + 0.5)
+        {
+            block.Height = lines * lineHeight;
+            block.ClipToBounds = true;
+            block.Measure(new Size(length, block.Height));
+        }
+
+        // Turned about its top-left corner, the block's height runs across the column and its width runs up from where it is placed.
+        var thickness = Math.Min(block.DesiredSize.Height, lines * lineHeight);
+        block.RenderTransform = new RotateTransform(-90);
+        Canvas.SetLeft(block, centerX - (thickness / 2));
+        Canvas.SetTop(block, top + HeaderHeight - 5);
         canvas.Children.Add(block);
     }
 

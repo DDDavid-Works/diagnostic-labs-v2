@@ -34,6 +34,7 @@ internal static partial class Program
         [
             ("Fecalysis", 120), ("Urinalysis", 110), ("Hematology", 300), ("Serology", 220), ("Pregnancy Test", 90),
             ("Clinical Chemistry", 150), ("Clinical Chemistry 1", 125), ("Clinical Chemistry 2", 330), ("Clinical Microscopy", 200),
+            ("Physical Examination (Walk-In)", 350), ("Basic 5 with Drug Test & Hepa B", 900),
         ];
 
         using (var scope = provider.CreateScope())
@@ -138,6 +139,7 @@ internal static partial class Program
         Act(() => vm.PrintCommand.Execute(null), 5000);
         Check("a big report continues over several pages", CapturePreview.LastDocument is { Pages.Count: > 2 }, $"{CapturePreview.LastDocument?.Pages.Count}");
         Console.WriteLine($"big report pages: {CapturePreview.LastDocument?.Pages.Count}");
+        Check("fourteen services fit across one page (one set of columns)", CapturePreview.LastDocument is { Pages.Count: 3 }, $"{CapturePreview.LastDocument?.Pages.Count}");
 
         // Copy the one-page report's PDF name for the reader of the output folder.
         Console.WriteLine("files: " + string.Join(", ", Directory.GetFiles(_out).Select(Path.GetFileName)));

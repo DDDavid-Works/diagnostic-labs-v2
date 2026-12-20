@@ -449,7 +449,7 @@ internal static class PageDrawing
         PutClipped(canvas, PageDrawing.Text(text, size, bold, width), x, firstBaseline, bottom);
 
     /// <summary>The height of one line of <paramref name="block"/>'s font (the step between its wrapped lines).</summary>
-    private static double LineHeight(TextBlock block)
+    internal static double LineHeight(TextBlock block)
     {
         var oneLine = new TextBlock { Text = "Ag", FontFamily = block.FontFamily, FontSize = block.FontSize, FontWeight = block.FontWeight, FontStyle = block.FontStyle };
         oneLine.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
